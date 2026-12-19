@@ -46,6 +46,29 @@
                                Text="Quyền xin một lần: Search Console chỉ đọc; Google Ads; Merchant Center đọc/ghi. Refresh token và cấu hình client được mã hóa theo tài khoản Windows." />
                 </StackPanel>
             </Border>
+
+            <Border Style="{StaticResource Card}" Padding="20" Margin="0,12,0,0">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="Kiểm tra dịch vụ Google" />
+                    <TextBlock Style="{StaticResource HintText}" TextWrapping="Wrap" Margin="0,4,0,12"
+                               Text="Gọi API đọc danh sách tài khoản hoặc website để xác nhận tài khoản có quyền truy cập." />
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="Google Ads Developer Token" />
+                    <TextBox Text="{Binding GoogleAdsDeveloperToken, UpdateSourceTrigger=PropertyChanged}"
+                             AutomationProperties.Name="Google Ads Developer Token" />
+                    <TextBlock Style="{StaticResource HintText}" TextWrapping="Wrap" Margin="0,4,0,12"
+                               Text="Bắt buộc để kiểm tra Google Ads. Lấy trong Google Ads API Center; token được lưu mã hóa trên máy này." />
+                    <Button Style="{StaticResource PrimaryButton}" Command="{Binding TestServicesCommand}"
+                            Content="Kiểm tra kết nối 3 dịch vụ" HorizontalAlignment="Left" />
+                    <StackPanel Margin="0,12,0,0">
+                        <TextBlock Text="Search Console" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding SearchConsoleTestMessage}" TextWrapping="Wrap" Margin="0,2,0,8" />
+                        <TextBlock Text="Google Ads" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding GoogleAdsTestMessage}" TextWrapping="Wrap" Margin="0,2,0,8" />
+                        <TextBlock Text="Merchant Center" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding MerchantCenterTestMessage}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
         </StackPanel>
     </ScrollViewer>
 </UserControl>

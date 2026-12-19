@@ -39,10 +39,23 @@ public sealed partial class GoogleServicesSettingsViewModel : ObservableObject
     public partial string? AccountEmail { get; private set; }
 
     [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(TestServicesCommand))]
     public partial bool IsConnected { get; private set; }
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ConnectCommand), nameof(DisconnectCommand), nameof(LoadClientConfigurationCommand))]
+    public partial string GoogleAdsDeveloperToken { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string SearchConsoleTestMessage { get; private set; } = "Chưa kiểm tra.";
+
+    [ObservableProperty]
+    public partial string GoogleAdsTestMessage { get; private set; } = "Chưa kiểm tra.";
+
+    [ObservableProperty]
+    public partial string MerchantCenterTestMessage { get; private set; } = "Chưa kiểm tra.";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(ConnectCommand), nameof(DisconnectCommand), nameof(LoadClientConfigurationCommand), nameof(TestServicesCommand))]
     public partial bool IsBusy { get; private set; }
 
     [RelayCommand(CanExecute = nameof(CanLoadClientConfiguration))]
@@ -109,6 +122,40 @@ public sealed partial class GoogleServicesSettingsViewModel : ObservableObject
 
     private bool CanDisconnect() => !IsBusy && IsConnected;
 
+    private bool CanTestServices() => !IsBusy && IsConnected;
+
+    [RelayCommand(CanExecute = nameof(CanTestServices))]
+    private async Task TestServicesAsync()
+    {
+        IsBusy = true;
+        SearchConsoleTestMessage = "Đang kiểm tra…";
+        GoogleAdsTestMessage = "Đang kiểm tra…";
+        MerchantCenterTestMessage = "Đang kiểm tra…";
+        try
+        {
+            await _authorization.SaveGoogleAdsDeveloperTokenAsync(GoogleAdsDeveloperToken, CancellationToken.None);
+            var results = await _authorization.TestServicesAsync(GoogleAdsDeveloperToken, CancellationToken.None);
+            foreach (var result in results)
+            {
+                var text = $"{(result.IsSuccess ? "✓ " : "✗ ")}{result.Message}";
+                switch (result.Service)
+                {
+                    case "Search Console": SearchConsoleTestMessage = text; break;
+                    case "Google Ads": GoogleAdsTestMessage = text; break;
+                    case "Merchant Center": MerchantCenterTestMessage = text; break;
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            SearchConsoleTestMessage = GoogleAdsTestMessage = MerchantCenterTestMessage = $"✗ {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     [RelayCommand(CanExecute = nameof(CanDisconnect))]
     private async Task DisconnectAsync()
     {
@@ -137,6 +184,7 @@ public sealed partial class GoogleServicesSettingsViewModel : ObservableObject
         {
             Apply(await _authorization.GetClientConfigurationAsync(CancellationToken.None));
             Apply(await _authorization.GetStatusAsync(CancellationToken.None));
+            GoogleAdsDeveloperToken = await _authorization.GetGoogleAdsDeveloperTokenAsync(CancellationToken.None);
         }
         catch (Exception ex)
         {

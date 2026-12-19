@@ -20,6 +20,7 @@ public sealed class GoogleAuthorizationService(IDataStore tokenStore, IHttpClien
     public const string MerchantScope = "https://www.googleapis.com/auth/content";
     private const string UserKey = "google-user";
     private const string ClientKey = "desktop-client";
+    private const string GoogleAdsDeveloperTokenKey = "google-ads-developer-token";
     private const string UserInfoUrl = "https://openidconnect.googleapis.com/v1/userinfo";
     private const string RevokeUrl = "https://oauth2.googleapis.com/revoke";
 
@@ -101,6 +102,100 @@ public sealed class GoogleAuthorizationService(IDataStore tokenStore, IHttpClien
             initializer, Scopes, UserKey, usePkce: true, ct, tokenStore, new WindowsCodeReceiver());
         var account = await ReadAccountAsync(credential, ct);
         return new(true, account, "Đã đăng nhập Google; phiên sẽ được khôi phục tự động khi mở lại ứng dụng.");
+    }
+
+    public async Task<string> GetGoogleAdsDeveloperTokenAsync(CancellationToken ct) =>
+        await tokenStore.GetAsync<string>(GoogleAdsDeveloperTokenKey) ?? string.Empty;
+
+    public Task SaveGoogleAdsDeveloperTokenAsync(string developerToken, CancellationToken ct) =>
+        tokenStore.StoreAsync(GoogleAdsDeveloperTokenKey, developerToken.Trim());
+
+    public async Task<IReadOnlyList<GoogleServiceCheckResult>> TestServicesAsync(string googleAdsDeveloperToken, CancellationToken ct)
+    {
+        var config = await tokenStore.GetAsync<DesktopClientConfiguration>(ClientKey);
+        var token = await tokenStore.GetAsync<TokenResponse>(UserKey);
+        if (config is null || token?.RefreshToken is null)
+        {
+            return [
+                new("Search Console", false, "Chưa đăng nhập Google."),
+                new("Google Ads", false, "Chưa đăng nhập Google."),
+                new("Merchant Center", false, "Chưa đăng nhập Google."),
+            ];
+        }
+
+        var credential = CreateCredential(config, token);
+        var accessToken = await credential.GetAccessTokenForRequestAsync(null, ct);
+        var results = new List<GoogleServiceCheckResult>(3)
+        {
+            await CheckApiAsync("Search Console", "https://www.googleapis.com/webmasters/v3/sites", accessToken, null, "siteEntry", ct),
+        };
+
+        if (string.IsNullOrWhiteSpace(googleAdsDeveloperToken))
+        {
+            results.Add(new("Google Ads", false, "Cần Developer Token của Google Ads để gọi API."));
+        }
+        else
+        {
+            results.Add(await CheckApiAsync(
+                "Google Ads", "https://googleads.googleapis.com/v26/customers:listAccessibleCustomers",
+                accessToken, googleAdsDeveloperToken.Trim(), "resourceNames", ct));
+        }
+
+        results.Add(await CheckApiAsync(
+            "Merchant Center", "https://merchantapi.googleapis.com/accounts/v1/accounts?pageSize=1",
+            accessToken, null, "accounts", ct));
+        return results;
+    }
+
+    private async Task<GoogleServiceCheckResult> CheckApiAsync(
+        string service, string url, string accessToken, string? developerToken, string resultArrayName, CancellationToken ct)
+    {
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+            if (!string.IsNullOrWhiteSpace(developerToken))
+            {
+                request.Headers.TryAddWithoutValidation("developer-token", developerToken);
+            }
+
+            using var response = await clients.CreateClient(HttpClientName).SendAsync(request, ct);
+            var body = await response.Content.ReadAsStringAsync(ct);
+            if (!response.IsSuccessStatusCode)
+            {
+                return new(service, false, $"HTTP {(int)response.StatusCode}: {ExtractApiError(body)}");
+            }
+
+            using var document = JsonDocument.Parse(body);
+            var count = document.RootElement.TryGetProperty(resultArrayName, out var values) && values.ValueKind == JsonValueKind.Array
+                ? values.GetArrayLength()
+                : 0;
+            return new(service, true, $"Kết nối thành công; Google trả về {count} mục.");
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or IOException)
+        {
+            return new(service, false, ex.Message);
+        }
+    }
+
+    private static string ExtractApiError(string body)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(body);
+            if (document.RootElement.TryGetProperty("error", out var error)
+                && error.TryGetProperty("message", out var message)
+                && message.GetString() is { Length: > 0 } text)
+            {
+                return text;
+            }
+        }
+        catch (JsonException)
+        {
+            // Keep a short response excerpt when the server does not return JSON.
+        }
+
+        return string.IsNullOrWhiteSpace(body) ? "Google từ chối yêu cầu." : body[..Math.Min(body.Length, 240)];
     }
 
     public async Task DisconnectAsync(CancellationToken ct)
