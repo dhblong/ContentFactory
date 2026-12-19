@@ -11,7 +11,7 @@
         <StackPanel DockPanel.Dock="Top">
             <TextBlock Style="{StaticResource PageTitle}" Text="Cài đặt" Margin="0,0,0,2" />
             <TextBlock Style="{StaticResource HintText}" Margin="0,0,0,12"
-                       Text="Thông tin cấu hình lưu trong config.xml; token Google được mã hóa theo tài khoản Windows." />
+                       Text="Cấu hình cơ sở dữ liệu và AI lưu trong config.xml; cấu hình OAuth Google và token được mã hóa theo tài khoản Windows." />
         </StackPanel>
         <TabControl SelectedIndex="{Binding SelectedTab}" BorderThickness="0" Background="Transparent">
             <TabItem Header="Cơ sở dữ liệu">

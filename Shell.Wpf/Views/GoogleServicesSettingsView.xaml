@@ -10,22 +10,24 @@
         <StackPanel MaxWidth="760" HorizontalAlignment="Left" Margin="0,0,0,20">
             <Border Style="{StaticResource Card}" Padding="20">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource SectionTitle}" Text="Kết nối Google Ads" />
+                    <TextBlock Style="{StaticResource SectionTitle}" Text="Kết nối tài khoản Google" />
                     <TextBlock Style="{StaticResource HintText}" TextWrapping="Wrap" Margin="0,4,0,16"
-                               Text="Dùng OAuth desktop để cấp quyền Google Ads. Ứng dụng mở trình duyệt mặc định; mật khẩu Google không được chia sẻ với ứng dụng." />
+                               Text="Chọn tệp OAuth client JSON loại Desktop app. Ứng dụng mở trình duyệt mặc định để anh đăng nhập Gmail và cấp quyền cho các dịch vụ đã chọn." />
 
-                    <TextBlock Style="{StaticResource FieldLabel}" Text="OAuth Client ID (Desktop app)" />
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="Tệp OAuth Desktop client" />
                     <DockPanel>
                         <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="8,0,0,0"
-                                Command="{Binding SaveClientIdCommand}" Content="Lưu Client ID" />
-                        <TextBox Text="{Binding ClientId, UpdateSourceTrigger=PropertyChanged}"
-                                 AutomationProperties.Name="Google OAuth Client ID" />
+                                Command="{Binding LoadClientConfigurationCommand}" Content="Chọn tệp JSON" />
+                        <TextBox Text="{Binding ClientFileName, Mode=OneWay}" IsReadOnly="True"
+                                 AutomationProperties.Name="Tệp OAuth client JSON" />
                     </DockPanel>
-                    <TextBlock Style="{StaticResource HintText}" TextWrapping="Wrap" Margin="0,6,0,14"
-                               Text="Tạo OAuth Client ID loại Desktop app trong Google Cloud Console và bật Google Ads API cho cùng project. Client ID không phải mật khẩu." />
+                    <TextBlock Style="{StaticResource HintText}" TextWrapping="Wrap" Margin="0,6,0,14">
+                        <Run Text="Project: " /><Run Text="{Binding ClientProjectId, Mode=OneWay, TargetNullValue=chưa có}" />
+                        <Run Text=" · Client ID: " /><Run Text="{Binding ClientId, Mode=OneWay, TargetNullValue=chưa có}" />
+                    </TextBlock>
 
                     <StackPanel Orientation="Horizontal" Margin="0,2,0,12">
-                        <Button Style="{StaticResource PrimaryButton}" Command="{Binding ConnectCommand}" Content="Kết nối Google" />
+                        <Button Style="{StaticResource PrimaryButton}" Command="{Binding ConnectCommand}" Content="Đăng nhập Google" />
                         <Button Style="{StaticResource ToolbarButton}" Margin="8,0,0,0" Command="{Binding DisconnectCommand}"
                                 Content="Ngắt kết nối" />
                         <ProgressBar Width="22" Height="4" IsIndeterminate="True" Margin="12,10,0,0"
@@ -41,7 +43,7 @@
                     </Border>
 
                     <TextBlock Style="{StaticResource HintText}" TextWrapping="Wrap" Margin="0,14,0,0"
-                               Text="Phiên đăng nhập được khôi phục bằng refresh token đã mã hóa trên máy này. Quyền được yêu cầu: Google Ads API." />
+                               Text="Quyền xin một lần: Search Console chỉ đọc; Google Ads; Merchant Center đọc/ghi. Refresh token và cấu hình client được mã hóa theo tài khoản Windows." />
                 </StackPanel>
             </Border>
         </StackPanel>

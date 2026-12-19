@@ -2,13 +2,19 @@ namespace ContentFactory.GoogleServices.Application;
 
 public sealed record GoogleConnection(string Email, string DisplayName);
 
+public sealed record GoogleOAuthClientInfo(string FileName, string ProjectId, string ClientId);
+
 public sealed record GoogleConnectionStatus(bool IsConnected, GoogleConnection? Account, string Message);
 
 public interface IGoogleAuthorizationService
 {
-    Task<GoogleConnectionStatus> GetStatusAsync(string clientId, CancellationToken ct);
+    Task<GoogleOAuthClientInfo?> GetClientConfigurationAsync(CancellationToken ct);
 
-    Task<GoogleConnectionStatus> ConnectAsync(string clientId, CancellationToken ct);
+    Task<GoogleOAuthClientInfo> ImportClientConfigurationAsync(string json, string fileName, CancellationToken ct);
+
+    Task<GoogleConnectionStatus> GetStatusAsync(CancellationToken ct);
+
+    Task<GoogleConnectionStatus> ConnectAsync(CancellationToken ct);
 
     Task DisconnectAsync(CancellationToken ct);
 }

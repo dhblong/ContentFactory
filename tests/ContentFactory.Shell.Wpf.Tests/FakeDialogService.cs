@@ -8,6 +8,8 @@ internal sealed class FakeDialogService : IDialogService
 
     public string? FileToPick { get; set; }
 
+    public string? GoogleOAuthClientFileToPick { get; set; }
+
     public string? SaveFileToPick { get; set; }
 
     public string? LastSuggestedName { get; private set; }
@@ -25,6 +27,8 @@ internal sealed class FakeDialogService : IDialogService
     public void ShowError(string message) => Errors.Add(message);
 
     public string? PickTextFile() => FileToPick;
+
+    public string? PickGoogleOAuthClientFile() => GoogleOAuthClientFileToPick;
 
     public string? PickSaveCsvFile(string suggestedName)
     {

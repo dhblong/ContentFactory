@@ -19,6 +19,17 @@ public sealed class WpfDialogService : IDialogService
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
 
+    public string? PickGoogleOAuthClientFile()
+    {
+        var dialog = new OpenFileDialog
+        {
+            Filter = "Google OAuth client JSON (*.json)|*.json|Tất cả tệp (*.*)|*.*",
+            CheckFileExists = true,
+            Title = "Chọn OAuth client JSON loại Desktop app",
+        };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
     public string? PickSaveCsvFile(string suggestedName)
     {
         var dialog = new SaveFileDialog { Filter = "Tệp CSV (*.csv)|*.csv", FileName = suggestedName, DefaultExt = ".csv", OverwritePrompt = true };
