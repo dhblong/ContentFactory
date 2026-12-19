@@ -1,9 +1,11 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Google.Apis.Auth.OAuth2;
 using Google.Apis.Auth.OAuth2.Flows;
+using Google.Apis.Auth.OAuth2.Requests;
 using Google.Apis.Auth.OAuth2.Responses;
 using Google.Apis.Util.Store;
 using ContentFactory.GoogleServices.Application;
@@ -96,7 +98,7 @@ public sealed class GoogleAuthorizationService(IDataStore tokenStore, IHttpClien
             DataStore = tokenStore,
         };
         var credential = await GoogleWebAuthorizationBroker.AuthorizeAsync(
-            initializer, Scopes, UserKey, usePkce: true, ct, tokenStore);
+            initializer, Scopes, UserKey, usePkce: true, ct, tokenStore, new WindowsCodeReceiver());
         var account = await ReadAccountAsync(credential, ct);
         return new(true, account, "Đã đăng nhập Google; phiên sẽ được khôi phục tự động khi mở lại ứng dụng.");
     }
@@ -146,4 +148,31 @@ public sealed class GoogleAuthorizationService(IDataStore tokenStore, IHttpClien
         [property: JsonPropertyName("name")] string? Name);
 
     private sealed record DesktopClientConfiguration(string FileName, string ProjectId, string ClientId, string ClientSecret);
+
+    private sealed class WindowsCodeReceiver : ICodeReceiver
+    {
+        private readonly LocalServerCodeReceiver _receiver = new();
+
+        public string RedirectUri => _receiver.RedirectUri;
+
+        public Task<AuthorizationCodeResponseUrl> ReceiveCodeAsync(AuthorizationCodeRequestUrl url, CancellationToken taskCancellationToken)
+        {
+            try
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = "explorer.exe",
+                    Arguments = $"\"{url}\"",
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                });
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                throw new InvalidOperationException("Không mở được trình duyệt mặc định. Hãy kiểm tra ứng dụng trình duyệt mặc định của Windows rồi thử lại.", ex);
+            }
+
+            return _receiver.ReceiveCodeAsync(url, taskCancellationToken);
+        }
+    }
 }
