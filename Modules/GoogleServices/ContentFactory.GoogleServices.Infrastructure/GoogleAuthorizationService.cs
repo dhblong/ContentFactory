@@ -161,15 +161,28 @@ public sealed class GoogleAuthorizationService(IDataStore tokenStore, IHttpClien
             {
                 Process.Start(new ProcessStartInfo
                 {
-                    FileName = "explorer.exe",
-                    Arguments = $"\"{url}\"",
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
+                    FileName = url.ToString(),
+                    UseShellExecute = true,
                 });
             }
-            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+            catch (Exception directLaunchError) when (directLaunchError is InvalidOperationException or System.ComponentModel.Win32Exception)
             {
-                throw new InvalidOperationException("Không mở được trình duyệt mặc định. Hãy kiểm tra ứng dụng trình duyệt mặc định của Windows rồi thử lại.", ex);
+                try
+                {
+                    Process.Start(new ProcessStartInfo
+                    {
+                        FileName = "explorer.exe",
+                        Arguments = $"\"{url}\"",
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                    });
+                }
+                catch (Exception explorerLaunchError) when (explorerLaunchError is InvalidOperationException or System.ComponentModel.Win32Exception)
+                {
+                    throw new InvalidOperationException(
+                        "Windows không mở được đường dẫn đăng nhập. Hãy đặt Chrome, Edge hoặc Firefox làm trình duyệt mặc định rồi thử lại.",
+                        new AggregateException(directLaunchError, explorerLaunchError));
+                }
             }
 
             return _receiver.ReceiveCodeAsync(url, taskCancellationToken);
