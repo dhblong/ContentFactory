@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using System.Runtime.Versioning;
 using System.Text;
 using System.Text.Json;
 using Google.Apis.Util.Store;
@@ -6,6 +7,7 @@ using Google.Apis.Util.Store;
 namespace ContentFactory.GoogleServices.Infrastructure;
 
 /// <summary>Stores Google OAuth tokens as DPAPI-protected files, decryptable only by the current Windows user.</summary>
+[SupportedOSPlatform("windows")]
 public sealed class DpapiTokenDataStore : IDataStore
 {
     private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("ContentFactory.GoogleServices.OAuth.v1");
