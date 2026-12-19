@@ -1,6 +1,8 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Diagnostics;
+using System.Globalization;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Google.Apis.Auth.OAuth2;
@@ -20,7 +22,6 @@ public sealed class GoogleAuthorizationService(IDataStore tokenStore, IHttpClien
     public const string MerchantScope = "https://www.googleapis.com/auth/content";
     private const string UserKey = "google-user";
     private const string ClientKey = "desktop-client";
-    private const string GoogleAdsDeveloperTokenKey = "google-ads-developer-token";
     private const string UserInfoUrl = "https://openidconnect.googleapis.com/v1/userinfo";
     private const string RevokeUrl = "https://oauth2.googleapis.com/revoke";
 
@@ -104,13 +105,7 @@ public sealed class GoogleAuthorizationService(IDataStore tokenStore, IHttpClien
         return new(true, account, "Đã đăng nhập Google; phiên sẽ được khôi phục tự động khi mở lại ứng dụng.");
     }
 
-    public async Task<string> GetGoogleAdsDeveloperTokenAsync(CancellationToken ct) =>
-        await tokenStore.GetAsync<string>(GoogleAdsDeveloperTokenKey) ?? string.Empty;
-
-    public Task SaveGoogleAdsDeveloperTokenAsync(string developerToken, CancellationToken ct) =>
-        tokenStore.StoreAsync(GoogleAdsDeveloperTokenKey, developerToken.Trim());
-
-    public async Task<IReadOnlyList<GoogleServiceCheckResult>> TestServicesAsync(string googleAdsDeveloperToken, CancellationToken ct)
+    public async Task<IReadOnlyList<GoogleServiceCheckResult>> TestServicesAsync(CancellationToken ct)
     {
         var config = await tokenStore.GetAsync<DesktopClientConfiguration>(ClientKey);
         var token = await tokenStore.GetAsync<TokenResponse>(UserKey);
@@ -127,38 +122,142 @@ public sealed class GoogleAuthorizationService(IDataStore tokenStore, IHttpClien
         var accessToken = await credential.GetAccessTokenForRequestAsync(null, ct);
         var results = new List<GoogleServiceCheckResult>(3)
         {
-            await CheckApiAsync("Search Console", "https://www.googleapis.com/webmasters/v3/sites", accessToken, null, "siteEntry", ct),
+            await CheckApiAsync("Search Console", "https://www.googleapis.com/webmasters/v3/sites", accessToken, "siteEntry", ct),
         };
 
-        if (string.IsNullOrWhiteSpace(googleAdsDeveloperToken))
-        {
-            results.Add(new("Google Ads", false, "Cần Developer Token của Google Ads để gọi API."));
-        }
-        else
-        {
-            results.Add(await CheckApiAsync(
-                "Google Ads", "https://googleads.googleapis.com/v26/customers:listAccessibleCustomers",
-                accessToken, googleAdsDeveloperToken.Trim(), "resourceNames", ct));
-        }
+        results.Add(await CheckApiAsync(
+            "Google Ads", "https://googleads.googleapis.com/v26/customers:listAccessibleCustomers",
+            accessToken, "resourceNames", ct));
 
         results.Add(await CheckApiAsync(
             "Merchant Center", "https://merchantapi.googleapis.com/accounts/v1/accounts?pageSize=1",
-            accessToken, null, "accounts", ct));
+            accessToken, "accounts", ct));
         return results;
     }
 
+    public async Task<IReadOnlyList<GoogleKeywordIdea>> GetKeywordIdeasAsync(GoogleKeywordIdeaRequest request, CancellationToken ct)
+    {
+        var customerId = new string(request.CustomerId.Where(char.IsDigit).ToArray());
+        if (customerId.Length != 10)
+        {
+            throw new ArgumentException("Mã tài khoản Google Ads phải gồm 10 chữ số.", nameof(request));
+        }
+
+        var keywords = request.SeedKeywords.Select(keyword => keyword.Trim()).Where(keyword => keyword.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        var url = string.IsNullOrWhiteSpace(request.Url) ? null : request.Url.Trim();
+        if (keywords.Length > 20 || (keywords.Length == 0 && url is null))
+        {
+            throw new ArgumentException("Nhập từ 1 đến 20 từ khóa gốc hoặc cung cấp URL website.", nameof(request));
+        }
+
+        if (url is not null
+            && (!Uri.TryCreate(url, UriKind.Absolute, out var seedUri)
+                || seedUri.Scheme is not ("http" or "https")))
+        {
+            throw new ArgumentException("URL phải bắt đầu bằng http:// hoặc https://.", nameof(request));
+        }
+
+        if (string.IsNullOrWhiteSpace(request.LanguageId) || string.IsNullOrWhiteSpace(request.GeoTargetId)
+            || !request.LanguageId.All(char.IsDigit) || !request.GeoTargetId.All(char.IsDigit))
+        {
+            throw new ArgumentException("Mã ngôn ngữ và mã khu vực chỉ được chứa chữ số.", nameof(request));
+        }
+
+        var config = await tokenStore.GetAsync<DesktopClientConfiguration>(ClientKey);
+        var token = await tokenStore.GetAsync<TokenResponse>(UserKey);
+        if (config is null || token?.RefreshToken is null)
+        {
+            throw new InvalidOperationException("Hãy đăng nhập Google trước khi lấy gợi ý từ khóa.");
+        }
+
+        var credential = CreateCredential(config, token);
+        var accessToken = await credential.GetAccessTokenForRequestAsync(null, ct);
+        object seed = url is not null && keywords.Length > 0
+            ? new { keywordAndUrlSeed = new { keywords, url } }
+            : url is not null
+                ? new { urlSeed = new { url } }
+                : new { keywordSeed = new { keywords } };
+        var payload = new Dictionary<string, object>
+        {
+            ["language"] = $"languageConstants/{request.LanguageId.Trim()}",
+            ["geoTargetConstants"] = new[] { $"geoTargetConstants/{request.GeoTargetId.Trim()}" },
+            ["includeAdultKeywords"] = false,
+            ["keywordPlanNetwork"] = "GOOGLE_SEARCH",
+            ["pageSize"] = 100,
+        };
+        foreach (var property in JsonSerializer.SerializeToElement(seed).EnumerateObject())
+        {
+            payload[property.Name] = property.Value.Clone();
+        }
+
+        using var apiRequest = new HttpRequestMessage(HttpMethod.Post,
+            $"https://googleads.googleapis.com/v26/customers/{customerId}:generateKeywordIdeas");
+        apiRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        if (!string.IsNullOrWhiteSpace(request.LoginCustomerId))
+        {
+            var loginCustomerId = new string(request.LoginCustomerId.Where(char.IsDigit).ToArray());
+            if (loginCustomerId.Length != 10)
+            {
+                throw new ArgumentException("Mã tài khoản quản lý phải gồm 10 chữ số.", nameof(request));
+            }
+
+            apiRequest.Headers.TryAddWithoutValidation("login-customer-id", loginCustomerId);
+        }
+
+        apiRequest.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
+        using var response = await clients.CreateClient(HttpClientName).SendAsync(apiRequest, ct);
+        var body = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode)
+        {
+            throw new HttpRequestException($"Google Ads từ chối yêu cầu (HTTP {(int)response.StatusCode}): {ExtractApiError(body)}");
+        }
+
+        using var document = JsonDocument.Parse(body);
+        if (!document.RootElement.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array)
+        {
+            return [];
+        }
+
+        return results.EnumerateArray().Select(result =>
+        {
+            var metrics = result.TryGetProperty("keywordIdeaMetrics", out var metricsElement) ? metricsElement : default;
+            return new GoogleKeywordIdea(
+                result.TryGetProperty("text", out var text) ? text.GetString() ?? string.Empty : string.Empty,
+                ReadInt64(metrics, "avgMonthlySearches"),
+                metrics.ValueKind == JsonValueKind.Object && metrics.TryGetProperty("competition", out var competition)
+                    ? competition.GetString() ?? "UNKNOWN" : "UNKNOWN",
+                ReadInt32(metrics, "competitionIndex"),
+                MicrosToCurrency(metrics, "lowTopOfPageBidMicros"),
+                MicrosToCurrency(metrics, "highTopOfPageBidMicros"));
+        }).ToArray();
+    }
+
+    private static long? ReadInt64(JsonElement element, string propertyName) =>
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(propertyName, out var value)
+            ? value.ValueKind == JsonValueKind.String && long.TryParse(value.GetString(), CultureInfo.InvariantCulture, out var parsedString)
+                ? parsedString : value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var parsedNumber) ? parsedNumber : null
+            : null;
+
+    private static int? ReadInt32(JsonElement element, string propertyName)
+    {
+        var value = ReadInt64(element, propertyName);
+        return value is >= int.MinValue and <= int.MaxValue ? (int)value.Value : null;
+    }
+
+    private static decimal? MicrosToCurrency(JsonElement element, string propertyName)
+    {
+        var value = ReadInt64(element, propertyName);
+        return value is null ? null : value.Value / 1_000_000m;
+    }
+
     private async Task<GoogleServiceCheckResult> CheckApiAsync(
-        string service, string url, string accessToken, string? developerToken, string resultArrayName, CancellationToken ct)
+        string service, string url, string accessToken, string resultArrayName, CancellationToken ct)
     {
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-            if (!string.IsNullOrWhiteSpace(developerToken))
-            {
-                request.Headers.TryAddWithoutValidation("developer-token", developerToken);
-            }
-
             using var response = await clients.CreateClient(HttpClientName).SendAsync(request, ct);
             var body = await response.Content.ReadAsStringAsync(ct);
             if (!response.IsSuccessStatusCode)

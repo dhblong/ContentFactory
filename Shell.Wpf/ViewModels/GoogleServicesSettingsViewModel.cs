@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ContentFactory.GoogleServices.Application;
 using ContentFactory.Shell.Wpf.Services;
+using System.Collections.ObjectModel;
 
 namespace ContentFactory.Shell.Wpf.ViewModels;
 
@@ -43,7 +44,28 @@ public sealed partial class GoogleServicesSettingsViewModel : ObservableObject
     public partial bool IsConnected { get; private set; }
 
     [ObservableProperty]
-    public partial string GoogleAdsDeveloperToken { get; set; } = string.Empty;
+    [NotifyCanExecuteChangedFor(nameof(GetKeywordIdeasCommand))]
+    public partial string KeywordCustomerId { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string KeywordLoginCustomerId { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string KeywordSeeds { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string KeywordUrl { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string KeywordLanguageId { get; set; } = "1040";
+
+    [ObservableProperty]
+    public partial string KeywordGeoTargetId { get; set; } = "2704";
+
+    [ObservableProperty]
+    public partial string KeywordIdeasMessage { get; private set; } = "Nhập từ khóa gốc hoặc URL để bắt đầu.";
+
+    public ObservableCollection<GoogleKeywordIdea> KeywordIdeas { get; } = [];
 
     [ObservableProperty]
     public partial string SearchConsoleTestMessage { get; private set; } = "Chưa kiểm tra.";
@@ -55,7 +77,7 @@ public sealed partial class GoogleServicesSettingsViewModel : ObservableObject
     public partial string MerchantCenterTestMessage { get; private set; } = "Chưa kiểm tra.";
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ConnectCommand), nameof(DisconnectCommand), nameof(LoadClientConfigurationCommand), nameof(TestServicesCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ConnectCommand), nameof(DisconnectCommand), nameof(LoadClientConfigurationCommand), nameof(TestServicesCommand), nameof(GetKeywordIdeasCommand))]
     public partial bool IsBusy { get; private set; }
 
     [RelayCommand(CanExecute = nameof(CanLoadClientConfiguration))]
@@ -124,6 +146,43 @@ public sealed partial class GoogleServicesSettingsViewModel : ObservableObject
 
     private bool CanTestServices() => !IsBusy && IsConnected;
 
+    private bool CanGetKeywordIdeas() => !IsBusy && IsConnected && !string.IsNullOrWhiteSpace(KeywordCustomerId);
+
+    [RelayCommand(CanExecute = nameof(CanGetKeywordIdeas))]
+    private async Task GetKeywordIdeasAsync()
+    {
+        IsBusy = true;
+        KeywordIdeas.Clear();
+        KeywordIdeasMessage = "Đang lấy gợi ý từ Google Ads…";
+        try
+        {
+            var keywords = KeywordSeeds.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Where(keyword => !string.IsNullOrWhiteSpace(keyword)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+            var request = new GoogleKeywordIdeaRequest(
+                KeywordCustomerId,
+                keywords,
+                string.IsNullOrWhiteSpace(KeywordUrl) ? null : KeywordUrl,
+                KeywordLanguageId,
+                KeywordGeoTargetId,
+                string.IsNullOrWhiteSpace(KeywordLoginCustomerId) ? null : KeywordLoginCustomerId);
+            var ideas = await _authorization.GetKeywordIdeasAsync(request, CancellationToken.None);
+            foreach (var idea in ideas)
+            {
+                KeywordIdeas.Add(idea);
+            }
+
+            KeywordIdeasMessage = ideas.Count == 0 ? "Google Ads không trả về gợi ý nào." : $"Nhận được {ideas.Count} gợi ý từ khóa.";
+        }
+        catch (Exception ex)
+        {
+            KeywordIdeasMessage = $"Không lấy được gợi ý: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     [RelayCommand(CanExecute = nameof(CanTestServices))]
     private async Task TestServicesAsync()
     {
@@ -133,8 +192,7 @@ public sealed partial class GoogleServicesSettingsViewModel : ObservableObject
         MerchantCenterTestMessage = "Đang kiểm tra…";
         try
         {
-            await _authorization.SaveGoogleAdsDeveloperTokenAsync(GoogleAdsDeveloperToken, CancellationToken.None);
-            var results = await _authorization.TestServicesAsync(GoogleAdsDeveloperToken, CancellationToken.None);
+            var results = await _authorization.TestServicesAsync(CancellationToken.None);
             foreach (var result in results)
             {
                 var text = $"{(result.IsSuccess ? "✓ " : "✗ ")}{result.Message}";
@@ -184,7 +242,6 @@ public sealed partial class GoogleServicesSettingsViewModel : ObservableObject
         {
             Apply(await _authorization.GetClientConfigurationAsync(CancellationToken.None));
             Apply(await _authorization.GetStatusAsync(CancellationToken.None));
-            GoogleAdsDeveloperToken = await _authorization.GetGoogleAdsDeveloperTokenAsync(CancellationToken.None);
         }
         catch (Exception ex)
         {
