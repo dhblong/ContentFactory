@@ -99,6 +99,18 @@ public sealed partial class CampaignListViewModel : ObservableObject
         ApplyFilter();
     }
 
+    /// <summary>Reloads the list and opens the given campaign, clearing search and filter so it is visible.</summary>
+    public async Task OpenAsync(Guid id)
+    {
+        SearchText = string.Empty;
+        StateFilter = null;
+        await LoadAsync();
+        _suppressEditorLoad = true;
+        SelectedItem = Items.FirstOrDefault(i => i.Id == id);
+        _suppressEditorLoad = false;
+        await Editor.LoadAsync(id);
+    }
+
     /// <summary>Closes the open campaign and clears the selection, so picking it again reloads it.</summary>
     public void CloseCampaign()
     {

@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\ContentFactory.Crawler.Domain\ContentFactory.Crawler.Domain.csproj" />
+  </ItemGroup>
+</Project>

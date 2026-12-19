@@ -4,13 +4,27 @@ using ContentFactory.Shell.Wpf.Startup;
 
 namespace ContentFactory.Shell.Wpf.ViewModels;
 
-public sealed partial class MainViewModel(CampaignListViewModel campaigns, DatabaseStartup startup, Func<SettingsViewModel> settingsFactory) : ObservableObject
+public sealed partial class MainViewModel : ObservableObject
 {
+    private readonly DatabaseStartup startup;
+    private readonly Func<SettingsViewModel> settingsFactory;
     private int _attempt;
+
+    public MainViewModel(CampaignListViewModel campaigns, CrawlerViewModel crawler, DatabaseStartup startup, Func<SettingsViewModel> settingsFactory)
+    {
+        Campaigns = campaigns;
+        Crawler = crawler;
+        this.startup = startup;
+        this.settingsFactory = settingsFactory;
+        Crawler.CampaignOpener = OpenCampaignAsync;
+    }
 
     public string Title => "ContentFactory";
 
-    public CampaignListViewModel Campaigns { get; } = campaigns;
+    public CampaignListViewModel Campaigns { get; }
+
+    /// <summary>Lives as long as the window: leaving the page neither stops the crawl nor drops its results.</summary>
+    public CrawlerViewModel Crawler { get; }
 
     public IReadOnlyList<NavItem> ComingSoon { get; } =
     [
@@ -31,6 +45,8 @@ public sealed partial class MainViewModel(CampaignListViewModel campaigns, Datab
 
     [ObservableProperty]
     public partial bool IsConnecting { get; private set; }
+
+    partial void OnIsDatabaseReadyChanged(bool value) => Crawler.CanUseDatabase = value;
 
     [ObservableProperty]
     public partial string DatabaseMessage { get; private set; } = string.Empty;
@@ -75,6 +91,19 @@ public sealed partial class MainViewModel(CampaignListViewModel campaigns, Datab
     {
         CloseSettings();
         Page = AppPage.Campaigns;
+    }
+
+    [RelayCommand]
+    private void ShowCrawler()
+    {
+        CloseSettings();
+        Page = AppPage.Crawler;
+    }
+
+    private async Task OpenCampaignAsync(Guid id)
+    {
+        ShowCampaigns();
+        await Campaigns.OpenAsync(id);
     }
 
     /// <summary>Opens the settings page on the given tab (0 = database, 1 = AI), reloading config.xml.</summary>

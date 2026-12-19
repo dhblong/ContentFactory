@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\..\Modules\Crawler\ContentFactory.Crawler.Domain\ContentFactory.Crawler.Domain.csproj" />
+    <ProjectReference Include="..\..\Modules\Crawler\ContentFactory.Crawler.Application\ContentFactory.Crawler.Application.csproj" />
+    <ProjectReference Include="..\..\Modules\Crawler\ContentFactory.Crawler.Infrastructure\ContentFactory.Crawler.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

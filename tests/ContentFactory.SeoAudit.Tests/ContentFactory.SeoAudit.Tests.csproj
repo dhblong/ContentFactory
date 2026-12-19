@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Modules\SeoAudit\ContentFactory.SeoAudit.Domain\ContentFactory.SeoAudit.Domain.csproj" />
+    <ProjectReference Include="..\..\Modules\SeoAudit\ContentFactory.SeoAudit.Application\ContentFactory.SeoAudit.Application.csproj" />
+    <ProjectReference Include="..\..\Modules\SeoAudit\ContentFactory.SeoAudit.Infrastructure\ContentFactory.SeoAudit.Infrastructure.csproj" />
+  </ItemGroup>
+</Project>

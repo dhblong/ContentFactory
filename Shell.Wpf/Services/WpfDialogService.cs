@@ -18,4 +18,10 @@ public sealed class WpfDialogService : IDialogService
         var dialog = new OpenFileDialog { Filter = "Tệp văn bản (*.txt)|*.txt", CheckFileExists = true };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
+
+    public string? PickSaveCsvFile(string suggestedName)
+    {
+        var dialog = new SaveFileDialog { Filter = "Tệp CSV (*.csv)|*.csv", FileName = suggestedName, DefaultExt = ".csv", OverwritePrompt = true };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
 }

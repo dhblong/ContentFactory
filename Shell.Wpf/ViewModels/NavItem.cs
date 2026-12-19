@@ -3,6 +3,7 @@ namespace ContentFactory.Shell.Wpf.ViewModels;
 public enum AppPage
 {
     Campaigns,
+    Crawler,
     Settings,
 }
 

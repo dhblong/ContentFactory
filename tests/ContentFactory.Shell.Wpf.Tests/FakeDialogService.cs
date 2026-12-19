@@ -8,6 +8,10 @@ internal sealed class FakeDialogService : IDialogService
 
     public string? FileToPick { get; set; }
 
+    public string? SaveFileToPick { get; set; }
+
+    public string? LastSuggestedName { get; private set; }
+
     public List<string> Confirmations { get; } = [];
 
     public List<string> Errors { get; } = [];
@@ -21,4 +25,10 @@ internal sealed class FakeDialogService : IDialogService
     public void ShowError(string message) => Errors.Add(message);
 
     public string? PickTextFile() => FileToPick;
+
+    public string? PickSaveCsvFile(string suggestedName)
+    {
+        LastSuggestedName = suggestedName;
+        return SaveFileToPick;
+    }
 }

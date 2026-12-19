@@ -10,7 +10,7 @@ public sealed class DependencyRulesTests
     private const string Markup = "ContentFactory.Markup";
     private const string Shell = "Shell.Wpf";
 
-    private static readonly string[] Modules = ["Campaigns", "PromptEngine", "ContentGeneration", "PublishingExport", "Settings"];
+    private static readonly string[] Modules = ["Campaigns", "PromptEngine", "ContentGeneration", "PublishingExport", "Settings", "Crawler", "SeoAudit"];
 
     private static readonly Dictionary<string, string[]> ExpectedReferences = BuildExpectedReferences();
 
@@ -104,6 +104,65 @@ public sealed class DependencyRulesTests
         Assert.All(references, r => Assert.Equal("compile", r.Attribute("PrivateAssets")?.Value));
     }
 
+    [Fact]
+    public void Crawler_parser_package_is_not_exposed_to_referencing_projects()
+    {
+        var angleSharp = Projects["ContentFactory.Crawler.Infrastructure"].Descendants("PackageReference")
+            .Single(r => r.Attribute("Include")!.Value == "AngleSharp");
+
+        Assert.Equal("compile", angleSharp.Attribute("PrivateAssets")?.Value);
+    }
+
+    [Fact]
+    public void Seo_audit_parser_package_is_not_exposed_to_referencing_projects()
+    {
+        var angleSharp = Projects["ContentFactory.SeoAudit.Infrastructure"].Descendants("PackageReference")
+            .Single(r => r.Attribute("Include")!.Value == "AngleSharp");
+
+        Assert.Equal("compile", angleSharp.Attribute("PrivateAssets")?.Value);
+    }
+
+    [Fact]
+    public void Crawler_and_seo_audit_modules_do_not_reference_each_other()
+    {
+        var offenders = Projects
+            .Where(p => p.Key.StartsWith("ContentFactory.Crawler.", StringComparison.Ordinal) || p.Key.StartsWith("ContentFactory.SeoAudit.", StringComparison.Ordinal))
+            .SelectMany(p => p.Value.Descendants("ProjectReference")
+                .Select(r => Path.GetFileNameWithoutExtension(r.Attribute("Include")!.Value))
+                .Where(target => (p.Key.Contains(".Crawler.", StringComparison.Ordinal) && target.Contains(".SeoAudit.", StringComparison.Ordinal))
+                    || (p.Key.Contains(".SeoAudit.", StringComparison.Ordinal) && target.Contains(".Crawler.", StringComparison.Ordinal)))
+                .Select(target => $"{p.Key} -> {target}"));
+
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void Crawler_and_seo_audit_tables_have_no_foreign_keys_to_each_other()
+    {
+        var scripts = Directory.EnumerateFiles(SolutionRoot(), "*.sql", SearchOption.AllDirectories)
+            .Where(p => p.Contains("Crawler", StringComparison.Ordinal) || p.Contains("SeoAudit", StringComparison.Ordinal))
+            .ToList();
+
+        Assert.NotEmpty(scripts);
+        foreach (var script in scripts)
+        {
+            var text = File.ReadAllText(script);
+            var foreign = script.Contains("Crawler", StringComparison.Ordinal) ? "seo_" : "crawl_";
+            Assert.DoesNotContain($"REFERENCES {foreign}", text, StringComparison.OrdinalIgnoreCase);
+        }
+    }
+
+    private static string SolutionRoot()
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (!File.Exists(Path.Combine(root!.FullName, "ContentFactory.sln")))
+        {
+            root = root.Parent;
+        }
+
+        return Path.Combine(root.FullName, "Modules");
+    }
+
     private static Dictionary<string, string[]> BuildExpectedReferences()
     {
         var rules = new Dictionary<string, string[]>
@@ -124,6 +183,7 @@ public sealed class DependencyRulesTests
             shellRefs.Add($"{prefix}.Application");
             shellRefs.Add($"{prefix}.Infrastructure");
         }
+
 
         rules[Shell] = [.. shellRefs];
         return rules;

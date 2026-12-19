@@ -48,6 +48,17 @@
                             <TextBlock Text="Chiến dịch" Margin="12,0,0,0" />
                         </StackPanel>
                     </Button>
+                    <Button Style="{StaticResource NavButton}" Command="{Binding ShowCrawlerCommand}"
+                            Tag="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=Crawler}"
+                            AutomationProperties.Name="Crawler">
+                        <DockPanel>
+                            <Ellipse DockPanel.Dock="Right" Width="8" Height="8" Fill="#16A34A" VerticalAlignment="Center"
+                                     ToolTip="Đang crawl" AutomationProperties.Name="Đang crawl"
+                                     Visibility="{Binding Crawler.IsRunning, Converter={StaticResource BoolToVisibility}}" />
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" />
+                            <TextBlock Text="Crawler" Margin="12,0,0,0" />
+                        </DockPanel>
+                    </Button>
                     <ItemsControl ItemsSource="{Binding ComingSoon}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
@@ -104,6 +115,10 @@
                 <views:CampaignEditorView Grid.Column="1" DataContext="{Binding Campaigns.Editor}" />
             </Grid>
         </Grid>
+
+        <!-- Crawler page: kept alive while hidden, so a crawl continues on other pages -->
+        <views:CrawlerView Grid.Column="1" DataContext="{Binding Crawler}"
+                           Visibility="{Binding DataContext.Page, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource PageIs}, ConverterParameter=Crawler}" />
 
         <!-- Settings page -->
         <views:SettingsView Grid.Column="1" DataContext="{Binding Settings}"

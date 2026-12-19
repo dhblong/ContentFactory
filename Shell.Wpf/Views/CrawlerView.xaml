@@ -1,0 +1,468 @@
+<UserControl x:Class="ContentFactory.Shell.Wpf.Views.CrawlerView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             xmlns:vm="clr-namespace:ContentFactory.Shell.Wpf.ViewModels"
+             xmlns:v="clr-namespace:ContentFactory.Shell.Wpf.Views"
+             xmlns:seo="clr-namespace:ContentFactory.SeoAudit.Application;assembly=ContentFactory.SeoAudit.Application"
+             mc:Ignorable="d"
+             d:DataContext="{d:DesignInstance Type=vm:CrawlerViewModel}">
+    <UserControl.Resources>
+        <v:BindingProxy x:Key="Page" Data="{Binding}" />
+        <SolidColorBrush x:Key="GoodBrush" Color="#16A34A" />
+        <SolidColorBrush x:Key="OkBrush" Color="#D97706" />
+        <SolidColorBrush x:Key="BadBrush" Color="#DC2626" />
+        <SolidColorBrush x:Key="NewBrush" Color="#2563EB" />
+        <!-- SEO score pill: green ≥ 80, orange 50–79, red below 50. -->
+        <Style x:Key="ScorePill" TargetType="Border">
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="8,1" />
+            <Setter Property="MinWidth" Value="34" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Background" Value="{StaticResource GoodBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ScoreBand}" Value="{x:Static seo:SeoReportBand.Ok}">
+                    <Setter Property="Background" Value="{StaticResource OkBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ScoreBand}" Value="{x:Static seo:SeoReportBand.Bad}">
+                    <Setter Property="Background" Value="{StaticResource BadBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ScoreBand}" Value="{x:Null}">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="ChangeText" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Change}" Value="{x:Static vm:RowChange.Improved}">
+                    <Setter Property="Foreground" Value="{StaticResource GoodBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Change}" Value="{x:Static vm:RowChange.Worse}">
+                    <Setter Property="Foreground" Value="{StaticResource BadBrush}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Change}" Value="{x:Static vm:RowChange.New}">
+                    <Setter Property="Foreground" Value="{StaticResource NewBrush}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="NumberBox" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+            <Setter Property="Width" Value="88" />
+            <Setter Property="IsEnabled" Value="{Binding CanEditSettings}" />
+        </Style>
+        <!-- Cell text sits in the vertical middle of each row, with room on both sides. -->
+        <Style x:Key="CellText" TargetType="TextBlock">
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Margin" Value="2,0" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+        <Style x:Key="FilterTab" TargetType="ListBoxItem" BasedOn="{StaticResource {x:Type ListBoxItem}}">
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="Margin" Value="0,0,4,0" />
+        </Style>
+        <Style x:Key="DetailList" TargetType="ListBox" BasedOn="{StaticResource {x:Type ListBox}}">
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="VirtualizingPanel.IsVirtualizing" Value="True" />
+            <!-- Long lines are trimmed with "…" instead of a horizontal scroll bar over the last item. -->
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="ItemTemplate">
+                <Setter.Value>
+                    <DataTemplate>
+                        <TextBlock Text="{Binding}" TextTrimming="CharacterEllipsis" ToolTip="{Binding}" />
+                    </DataTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <Grid Margin="24,20,24,16">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- Settings -->
+        <Border Style="{StaticResource Card}">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" MinWidth="260" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource FieldLabel}" Text="URL bắt đầu" />
+                    <TextBox x:Name="StartUrlBox" Text="{Binding StartUrl, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEditSettings}"
+                             AutomationProperties.Name="URL bắt đầu">
+                        <TextBox.InputBindings>
+                            <KeyBinding Key="Enter" Command="{Binding StartCommand}" />
+                        </TextBox.InputBindings>
+                    </TextBox>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Bottom">
+                    <StackPanel Margin="0,0,8,0">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Số trang tối đa" />
+                        <TextBox Style="{StaticResource NumberBox}" Text="{Binding MaxPages}" AutomationProperties.Name="Số trang tối đa"
+                                 ToolTip="1 – 10.000" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,8,0">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Độ sâu" />
+                        <TextBox Style="{StaticResource NumberBox}" Width="64" Text="{Binding MaxDepth}" AutomationProperties.Name="Độ sâu tối đa"
+                                 ToolTip="0 – 20; 0 = chỉ trang đầu" />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,8,0">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Số luồng" />
+                        <TextBox Style="{StaticResource NumberBox}" Width="64" Text="{Binding Threads}" AutomationProperties.Name="Số luồng"
+                                 ToolTip="1 – 20. Tăng để crawl nhanh hơn; quá cao dễ bị website chặn IP." />
+                    </StackPanel>
+                    <StackPanel Margin="0,0,12,0">
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="Độ trễ (ms)" />
+                        <TextBox Style="{StaticResource NumberBox}" Text="{Binding DelayMs}" AutomationProperties.Name="Độ trễ giữa các request, mili giây"
+                                 ToolTip="0 – 10.000, thời gian chờ của mỗi luồng sau mỗi request" />
+                    </StackPanel>
+                    <CheckBox Content="Tuân thủ robots.txt" IsChecked="{Binding RespectRobots}" IsEnabled="{Binding CanEditSettings}"
+                              VerticalAlignment="Bottom" Margin="0,0,0,6" />
+                </StackPanel>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Bottom">
+                    <Button Style="{StaticResource PrimaryButton}" Command="{Binding StartCommand}" AutomationProperties.Name="Bắt đầu"
+                            Visibility="{Binding IsRunning, Converter={StaticResource InverseBoolToVisibility}}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE768;" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+                            <TextBlock Text="Bắt đầu" Margin="8,0,0,0" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource StateButton}" Content="Tạm dừng" Command="{Binding PauseCommand}" />
+                    <Button Style="{StaticResource StateButton}" Content="Tiếp tục" Command="{Binding ResumeCommand}" />
+                    <Button Style="{StaticResource StateButton}" Content="Dừng" Command="{Binding StopCommand}"
+                            Foreground="{StaticResource DangerTextBrush}" />
+                    <ToggleButton IsChecked="{Binding ShowHistory}" Margin="8,0,0,0" Padding="12,6" AutomationProperties.Name="Lịch sử crawl"
+                                  ToolTip="Các lần crawl đã lưu của website này">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xE81C;" />
+                            <TextBlock Text="Lịch sử" Margin="8,0,0,0" />
+                        </StackPanel>
+                    </ToggleButton>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Row="1">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="3*" MinHeight="120" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="2*" MinHeight="120" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Progress -->
+        <DockPanel Margin="2,12,2,0" Visibility="{Binding HasResults, Converter={StaticResource BoolToVisibility}}">
+            <TextBlock DockPanel.Dock="Left" FontWeight="SemiBold" Text="{Binding StatusText}" Margin="0,0,12,0" />
+            <TextBlock DockPanel.Dock="Left" Style="{StaticResource HintText}" Text="{Binding SaveStatus}" Margin="0,0,12,0"
+                       AutomationProperties.LiveSetting="Polite" />
+            <TextBlock DockPanel.Dock="Right" Style="{StaticResource HintText}" Margin="12,0,0,0">
+                <Run Text="Đã crawl" /> <Run Text="{Binding CrawledCount, StringFormat=N0, Mode=OneWay}" />
+                <Run Text="/ đã tìm thấy" /> <Run Text="{Binding FoundCount, StringFormat=N0, Mode=OneWay}" />
+                <Run Text="·" /> <Run Text="{Binding PagesPerSecond, Mode=OneWay}" /> <Run Text="trang/giây" />
+            </TextBlock>
+            <ProgressBar Height="4" VerticalAlignment="Center" IsIndeterminate="{Binding IsRunning}" />
+        </DockPanel>
+
+        <!-- Comparison with the previous run -->
+        <Border Grid.Row="1" Style="{StaticResource Card}" Padding="12,10" Margin="0,12,0,0"
+                Visibility="{Binding IsComparing, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel>
+                <TextBlock FontWeight="SemiBold" Text="{Binding ComparedRunText}" />
+                <ItemsControl ItemsSource="{Binding ComparisonMetrics}" Margin="0,6,0,0" AutomationProperties.Name="Thay đổi so với lần trước">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <WrapPanel />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock x:Name="Metric" Text="{Binding Text}" Margin="0,2,20,2" />
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding Trend}" Value="{x:Static vm:MetricTrend.Better}">
+                                    <Setter TargetName="Metric" Property="Foreground" Value="{StaticResource GoodBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding Trend}" Value="{x:Static vm:MetricTrend.Worse}">
+                                    <Setter TargetName="Metric" Property="Foreground" Value="{StaticResource BadBrush}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <ItemsControl ItemsSource="{Binding ComparisonWarnings}" Margin="0,4,0,0">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <TextBlock Text="{Binding StringFormat=⚠ {0}}" Foreground="{StaticResource WarningTextBrush}" TextWrapping="Wrap" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
+        <!-- Filter tabs -->
+        <ListBox Grid.Row="2" Margin="0,12,0,8" ItemsSource="{Binding Filters}" SelectedItem="{Binding SelectedFilter}"
+                 ItemContainerStyle="{StaticResource FilterTab}" BorderThickness="0" Background="Transparent"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Lọc kết quả"
+                 Visibility="{Binding HasResults, Converter={StaticResource BoolToVisibility}}">
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <!-- Wraps to a second line when the comparison tabs are added. -->
+                    <WrapPanel />
+                </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+                <DataTemplate>
+                    <TextBlock Text="{Binding Label}" />
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+
+        <!-- Results -->
+        <Grid Grid.Row="3">
+            <DataGrid x:Name="ResultsGrid" ItemsSource="{Binding VisibleRows}" SelectedItem="{Binding SelectedRow}"
+                      AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended" SelectionUnit="FullRow"
+                      EnableRowVirtualization="True" EnableColumnVirtualization="True" CanUserSortColumns="True"
+                      HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowHeight="36" SelectionChanged="OnResultsSelectionChanged"
+                      AutomationProperties.Name="Kết quả crawl"
+                      Visibility="{Binding HasResults, Converter={StaticResource BoolToVisibility}}">
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="URL" Binding="{Binding Url}" Width="320" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTemplateColumn Header="Điểm SEO" SortMemberPath="Score" Width="96">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <Border Style="{StaticResource ScorePill}">
+                                    <TextBlock Text="{Binding Score}" Foreground="White" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                </Border>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="± lần trước" SortMemberPath="ScoreDelta" Width="90"
+                                            Visibility="{Binding Data.IsComparing, Source={StaticResource Page}, Converter={StaticResource BoolToVisibility}}">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock Style="{StaticResource ChangeText}" Margin="2,0" Text="{Binding ScoreDeltaText}" />
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTemplateColumn Header="Mã" SortMemberPath="StatusText" Width="70">
+                        <DataGridTemplateColumn.CellTemplate>
+                            <DataTemplate>
+                                <TextBlock x:Name="Status" Style="{StaticResource CellText}" Text="{Binding StatusText}" FontWeight="SemiBold"
+                                           Foreground="#16A34A" ToolTip="{Binding StatusText}" />
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding StatusKind}" Value="{x:Static vm:RowStatusKind.Redirect}">
+                                        <Setter TargetName="Status" Property="Foreground" Value="#D97706" />
+                                    </DataTrigger>
+                                    <DataTrigger Binding="{Binding StatusKind}" Value="{x:Static vm:RowStatusKind.Error}">
+                                        <Setter TargetName="Status" Property="Foreground" Value="#DC2626" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </DataGridTemplateColumn.CellTemplate>
+                    </DataGridTemplateColumn>
+                    <DataGridTextColumn Header="ms" Binding="{Binding ResponseMs}" Width="60" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Loại nội dung" Binding="{Binding ContentType}" Width="170" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Độ sâu" Binding="{Binding Depth}" Width="72" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Title" Binding="{Binding Title}" Width="240" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Dài" Binding="{Binding TitleLength}" Width="50" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Meta description" Binding="{Binding MetaDescription}" Width="240" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Dài" Binding="{Binding MetaLength}" Width="50" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="H1" Binding="{Binding FirstH1}" Width="200" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Số H1" Binding="{Binding H1Count}" Width="60" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Số từ" Binding="{Binding WordCount}" Width="64" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Canonical" Binding="{Binding Canonical}" Width="200" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Noindex" Binding="{Binding NoindexText}" Width="70" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Link vào" Binding="{Binding Inlinks}" Width="70" ElementStyle="{StaticResource CellText}" />
+                    <DataGridTextColumn Header="Chuyển hướng tới" Binding="{Binding RedirectTo}" Width="220" ElementStyle="{StaticResource CellText}" />
+                </DataGrid.Columns>
+            </DataGrid>
+
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420"
+                        Visibility="{Binding HasResults, Converter={StaticResource InverseBoolToVisibility}}">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="36" HorizontalAlignment="Center"
+                           Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                <TextBlock Style="{StaticResource SectionTitle}" Text="Crawl website" HorizontalAlignment="Center" Margin="0,12,0,6" />
+                <TextBlock Style="{StaticResource HintText}" TextAlignment="Center" TextWrapping="Wrap"
+                           Text="Nhập URL website và bấm Bắt đầu. App đi theo các link trong cùng website và liệt kê từng trang với title, meta, H1, mã trạng thái… để tìm lỗi SEO hoặc lấy ý tưởng chủ đề." />
+            </StackPanel>
+
+            <TextBlock Style="{StaticResource HintText}" Text="Không có trang nào trong mục này" HorizontalAlignment="Center" VerticalAlignment="Center"
+                       Visibility="{Binding HasNoRowsInFilter, Converter={StaticResource BoolToVisibility}}" />
+        </Grid>
+
+        <GridSplitter Grid.Row="4" Height="6" HorizontalAlignment="Stretch" Background="Transparent" ResizeDirection="Rows"
+                      Visibility="{Binding HasResults, Converter={StaticResource BoolToVisibility}}" />
+
+        <!-- Details of the selected page -->
+        <Border Grid.Row="5" Style="{StaticResource Card}" Padding="12"
+                Visibility="{Binding HasResults, Converter={StaticResource BoolToVisibility}}">
+            <Grid>
+                <TextBlock Style="{StaticResource HintText}" Text="Chọn một trang để xem điểm SEO, heading và link."
+                           Visibility="{Binding SelectedRow, Converter={StaticResource NullToVisible}}" />
+                <TabControl DataContext="{Binding SelectedRow}" Visibility="{Binding Converter={StaticResource NullToCollapsed}}">
+                    <TabItem Header="Đánh giá SEO">
+                        <Grid Margin="0,8,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="260" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <StackPanel>
+                                <StackPanel Orientation="Horizontal" Visibility="{Binding Report, Converter={StaticResource NullToCollapsed}}">
+                                    <Border Style="{StaticResource ScorePill}" Padding="12,4">
+                                        <TextBlock Text="{Binding Score}" Foreground="White" FontSize="20" FontWeight="SemiBold" />
+                                    </Border>
+                                    <TextBlock Style="{StaticResource HintText}" Text="/ 100" Margin="8,0,0,0" VerticalAlignment="Center" />
+                                    <TextBlock Style="{StaticResource ChangeText}" Text="{Binding ScoreDeltaText}" Margin="12,0,0,0" />
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="Từ khóa chính" Margin="0,10,0,4" />
+                                <DockPanel>
+                                    <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Content="Chấm lại" Margin="8,0,0,0"
+                                            Command="{Binding Data.RescoreCommand, Source={StaticResource Page}}"
+                                            ToolTipService.ShowOnDisabled="True"
+                                            ToolTip="Tải lại trang này và chấm điểm với từ khóa đã nhập (chỉ với lần crawl mới nhất đã lưu)." />
+                                    <TextBox Text="{Binding KeywordInput, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Từ khóa chính"
+                                             MaxLength="200" />
+                                </DockPanel>
+                                <TextBlock Style="{StaticResource HintText}" Text="{Binding KeywordNote}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                            </StackPanel>
+                            <ListBox Grid.Column="1" Style="{StaticResource DetailList}" ItemsSource="{Binding CheckLines}" Margin="16,0,0,0"
+                                     AutomationProperties.Name="Tiêu chí SEO">
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid ToolTip="{Binding Detail}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="20" />
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="Auto" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock x:Name="Glyph" Text="{Binding Glyph}" FontWeight="Bold" Foreground="{StaticResource GoodBrush}" />
+                                            <TextBlock Grid.Column="1" TextTrimming="CharacterEllipsis">
+                                                <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" />
+                                                <Run Text="·" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                                <Run Text="{Binding Detail, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            </TextBlock>
+                                            <TextBlock x:Name="Change" Grid.Column="2" Text="{Binding ChangeText}" Margin="12,0,0,0" FontWeight="SemiBold"
+                                                       Foreground="{StaticResource GoodBrush}" />
+                                        </Grid>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding Result}" Value="{x:Static seo:SeoCheckResult.Warn}">
+                                                <Setter TargetName="Glyph" Property="Foreground" Value="{StaticResource OkBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Result}" Value="{x:Static seo:SeoCheckResult.Fail}">
+                                                <Setter TargetName="Glyph" Property="Foreground" Value="{StaticResource BadBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding Result}" Value="{x:Static seo:SeoCheckResult.NotApplicable}">
+                                                <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+                                            </DataTrigger>
+                                            <DataTrigger Binding="{Binding ChangeText}" Value="mới lỗi">
+                                                <Setter TargetName="Change" Property="Foreground" Value="{StaticResource BadBrush}" />
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Grid>
+                    </TabItem>
+                    <TabItem Header="Heading H1–H3">
+                        <ListBox Style="{StaticResource DetailList}" ItemsSource="{Binding HeadingLines}" AutomationProperties.Name="Heading" />
+                    </TabItem>
+                    <TabItem Header="Link ra (nội bộ)">
+                        <ListBox Style="{StaticResource DetailList}" ItemsSource="{Binding OutLinkLines}" AutomationProperties.Name="Link ra" />
+                    </TabItem>
+                    <TabItem Header="Trang trỏ đến trang này">
+                        <ListBox Style="{StaticResource DetailList}" ItemsSource="{Binding InlinkSources}" AutomationProperties.Name="Link vào" />
+                    </TabItem>
+                </TabControl>
+            </Grid>
+        </Border>
+
+        <!-- Actions -->
+        <DockPanel Grid.Row="6" Margin="0,12,0,0" Visibility="{Binding HasResults, Converter={StaticResource BoolToVisibility}}">
+            <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Command="{Binding CreateCampaignCommand}" AutomationProperties.Name="Tạo chiến dịch từ trang đã chọn"
+                    ToolTipService.ShowOnDisabled="True"
+                    ToolTip="Lấy title của các trang đang chọn làm chủ đề cho một chiến dịch mới (cần kết nối cơ sở dữ liệu).">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+                    <TextBlock Text="Tạo chiến dịch từ trang đã chọn" Margin="8,0,0,0" />
+                </StackPanel>
+            </Button>
+            <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Command="{Binding ExportCsvCommand}" Margin="0,0,8,0" AutomationProperties.Name="Xuất CSV"
+                    ToolTip="Xuất các trang của tab đang xem">
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE74E;" />
+                    <TextBlock Text="Xuất CSV" Margin="8,0,0,0" />
+                </StackPanel>
+            </Button>
+            <TextBlock Style="{StaticResource HintText}" VerticalAlignment="Center" Text="{Binding Notice}"
+                       AutomationProperties.LiveSetting="Polite" />
+        </DockPanel>
+        </Grid>
+
+        <!-- History of the website -->
+        <Border Grid.Column="1" Style="{StaticResource Card}" Width="300" Margin="16,12,0,0" Padding="12"
+                Visibility="{Binding ShowHistory, Converter={StaticResource BoolToVisibility}}">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource SectionTitle}" Text="{Binding HistoryTitle}" TextWrapping="Wrap" />
+                <TextBlock DockPanel.Dock="Top" Style="{StaticResource HintText}" Text="{Binding HistoryMessage}" TextWrapping="Wrap" Margin="0,6,0,0" />
+                <ListBox ItemsSource="{Binding HistoryItems}" BorderThickness="0" Background="Transparent" Margin="0,8,0,0"
+                         HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Các lần crawl đã lưu">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <Grid Margin="0,4">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock FontWeight="SemiBold" TextWrapping="Wrap">
+                                        <Run Text="{Binding Title, Mode=OneWay}" />
+                                        <Run x:Name="Shown" Text=" · đang xem" Foreground="{StaticResource NewBrush}" />
+                                    </TextBlock>
+                                    <TextBlock Style="{StaticResource HintText}" Text="{Binding Detail}" />
+                                    <TextBlock x:Name="Score" Text="{Binding ScoreText}" FontWeight="SemiBold" Foreground="{StaticResource GoodBrush}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button Style="{StaticResource ToolbarButton}" Content="Mở" Padding="10,4"
+                                            Command="{Binding Data.OpenRunCommand, Source={StaticResource Page}}" CommandParameter="{Binding}"
+                                            AutomationProperties.Name="{Binding Title, StringFormat=Mở lần crawl {0}}" />
+                                    <Button Style="{StaticResource ToolbarButton}" Margin="4,0,0,0" Padding="8,4"
+                                            Command="{Binding Data.DeleteRunCommand, Source={StaticResource Page}}" CommandParameter="{Binding}"
+                                            AutomationProperties.Name="{Binding Title, StringFormat=Xóa lần crawl {0}}" ToolTip="Xóa lần crawl này">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" Foreground="{StaticResource DangerTextBrush}" />
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                            <DataTemplate.Triggers>
+                                <DataTrigger Binding="{Binding IsShown}" Value="False">
+                                    <Setter TargetName="Shown" Property="Text" Value="" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ScoreBand}" Value="{x:Static seo:SeoReportBand.Ok}">
+                                    <Setter TargetName="Score" Property="Foreground" Value="{StaticResource OkBrush}" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ScoreBand}" Value="{x:Static seo:SeoReportBand.Bad}">
+                                    <Setter TargetName="Score" Property="Foreground" Value="{StaticResource BadBrush}" />
+                                </DataTrigger>
+                            </DataTemplate.Triggers>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
+        </Border>
+        </Grid>
+    </Grid>
+</UserControl>

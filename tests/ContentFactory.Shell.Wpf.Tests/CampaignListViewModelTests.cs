@@ -434,8 +434,12 @@ public sealed class CampaignListViewModelTests
     public async Task A_slower_earlier_connection_attempt_cannot_overwrite_a_newer_one()
     {
         var slowOld = new ManualResetEventSlim(false);
-        var main = Main(new StepMigrator((slowOld, Result.Failure(new Error("Database.MigrationFailed", "old host timeout"))), (null, Result.Success())));
+        var migrator = new StepMigrator((slowOld, Result.Failure(new Error("Database.MigrationFailed", "old host timeout"))), (null, Result.Success()));
+        var main = Main(migrator);
         var first = main.InitializeAsync();
+
+        // Both attempts run on pool threads; make sure the first one has taken the slow step before the second starts.
+        Assert.True(SpinWait.SpinUntil(() => migrator.Calls >= 1, TimeSpan.FromSeconds(5)));
 
         main.ShowSettingsCommand.Execute(0);
         main.Settings!.Database.SaveCommand.Execute(null);
@@ -480,6 +484,8 @@ public sealed class CampaignListViewModelTests
     {
         private int _next = -1;
 
+        public int Calls => Volatile.Read(ref _next) + 1;
+
         public Result Migrate()
         {
             var step = steps[Interlocked.Increment(ref _next)];
@@ -489,7 +495,7 @@ public sealed class CampaignListViewModelTests
     }
 
     private MainViewModel Main(IDatabaseMigrator migrator) =>
-        new(_list, new DatabaseStartup(migrator, new FakeSettingsService()), NewSettings);
+        new(_list, CrawlerVm.Create(new FakeCrawler(), _service, _dialogs), new DatabaseStartup(migrator, new FakeSettingsService()), NewSettings);
 
     private static SettingsViewModel NewSettings() =>
         new(new DatabaseSettingsViewModel(new FakeSettingsService()), new AiSettingsViewModel(new FakeAiSettingsService()));

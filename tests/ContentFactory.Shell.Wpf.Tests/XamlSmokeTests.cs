@@ -48,6 +48,7 @@ public sealed class XamlSmokeTests
         var (list, _) = Campaigns();
         var main = new MainViewModel(
             list,
+            CrawlerVm.Create(new FakeCrawler(), new FakeCampaignService(), new FakeDialogService()),
             new DatabaseStartup(new ScriptedMigrator(Result.Success()), new FakeSettingsService()),
             () => new SettingsViewModel(new DatabaseSettingsViewModel(new FakeSettingsService()), new AiSettingsViewModel(new FakeAiSettingsService())));
         var window = new MainWindow(main);
@@ -55,7 +56,62 @@ public sealed class XamlSmokeTests
         Render((FrameworkElement)window.Content);
         main.ShowSettingsCommand.Execute(SettingsViewModel.AiTab);
         Render((FrameworkElement)window.Content);
+        main.ShowCrawlerCommand.Execute(null);
+        Render((FrameworkElement)window.Content);
         window.Close();
+    });
+
+    [Fact]
+    public void Crawler_view_loads_with_app_resources() => WpfUiThread.Run(() =>
+    {
+        var crawler = new FakeCrawler();
+        crawler.Pages.AddRange([FakeCrawler.Page("/", links: ["/a"]), FakeCrawler.Page("/a", status: 404), FakeCrawler.Page("/b", h1: false)]);
+        var vm = CrawlerVm.Create(crawler, new FakeCampaignService(), new FakeDialogService());
+        vm.StartUrl = "a.com";
+        vm.StartCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        var view = new CrawlerView { DataContext = vm };
+
+        Render(view);
+        var grid = (System.Windows.Controls.DataGrid)view.FindName("ResultsGrid");
+        Assert.Equal(3, grid.Items.Count);
+
+        vm.SelectedRow = vm.VisibleRows[0];
+        vm.SelectedFilter = vm.Filters[1];
+        Render(view);
+        Assert.Single(grid.Items);
+    });
+
+    [Fact]
+    public void Crawler_view_shows_scores_comparison_and_history() => WpfUiThread.Run(() =>
+    {
+        var crawls = new FakeCrawlHistory();
+        var seo = new FakeSeoHistory();
+        var previous = crawls.Seed(DateTimeOffset.UtcNow.AddDays(-1), ContentFactory.Crawler.Application.CrawlRunStatus.Completed,
+            [FakeCrawler.Page("/"), FakeCrawler.Page("/old")]);
+        seo.Seed(previous.Id, ("/", 40), ("/old", 90));
+        var crawler = new FakeCrawler();
+        crawler.Pages.AddRange([FakeCrawler.Page("/", links: ["/a"]), FakeCrawler.Page("/a")]);
+        var vm = CrawlerVm.Create(crawler, new FakeCampaignService(), new FakeDialogService(), crawls, seo);
+        vm.StartUrl = "a.com";
+        vm.CanUseDatabase = true;
+        vm.StartCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        vm.ShowHistory = true;
+        vm.SelectedRow = vm.VisibleRows[0];
+        var view = new CrawlerView { DataContext = vm };
+
+        Render(view);
+
+        Assert.True(vm.IsComparing);
+        Assert.Equal(2, vm.HistoryItems.Count);
+        vm.SelectedFilter = vm.Filters.Single(f => f.Title == "Trang biến mất");
+        Render(view);
+        Assert.Single(((System.Windows.Controls.DataGrid)view.FindName("ResultsGrid")).Items);
+    });
+
+    [Fact]
+    public void Empty_crawler_view_loads() => WpfUiThread.Run(() =>
+    {
+        Render(new CrawlerView { DataContext = CrawlerVm.Create(new FakeCrawler(), new FakeCampaignService(), new FakeDialogService()) });
     });
 
     private static (CampaignListViewModel List, CampaignEditorViewModel Editor) Campaigns()
