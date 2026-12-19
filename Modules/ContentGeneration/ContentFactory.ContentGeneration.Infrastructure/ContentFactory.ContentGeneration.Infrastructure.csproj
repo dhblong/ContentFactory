@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\ContentFactory.ContentGeneration.Application\ContentFactory.ContentGeneration.Application.csproj" />
+    <ProjectReference Include="..\..\..\Shared\ContentFactory.Persistence.Abstractions\ContentFactory.Persistence.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

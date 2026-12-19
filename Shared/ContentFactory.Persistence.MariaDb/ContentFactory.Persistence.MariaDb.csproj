@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Dapper" PrivateAssets="compile" />
+    <PackageReference Include="dbup-mysql" PrivateAssets="compile" />
+    <PackageReference Include="MySqlConnector" PrivateAssets="compile" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ContentFactory.Persistence.MariaDb.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ContentFactory.Persistence.Abstractions\ContentFactory.Persistence.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

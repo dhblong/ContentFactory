@@ -1,0 +1,9 @@
+namespace ContentFactory.Campaigns.Domain;
+
+public sealed record CampaignDetails(
+    string Name,
+    string? Goal,
+    ContentType ContentType,
+    string Language,
+    string? Tone,
+    int VariantsPerTopic);

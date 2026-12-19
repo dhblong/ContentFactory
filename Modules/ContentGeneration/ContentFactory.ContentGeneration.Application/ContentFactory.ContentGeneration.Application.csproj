@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\ContentFactory.ContentGeneration.Domain\ContentFactory.ContentGeneration.Domain.csproj" />
+  </ItemGroup>
+</Project>

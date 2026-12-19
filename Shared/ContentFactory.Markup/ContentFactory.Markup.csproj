@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <!-- Consumers see only IMarkupConverter; the parsers stay an implementation detail. -->
+    <PackageReference Include="AngleSharp" PrivateAssets="compile" />
+    <PackageReference Include="Markdig" PrivateAssets="compile" />
+    <PackageReference Include="ReverseMarkdown" PrivateAssets="compile" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>ContentFactory.Shell.Wpf</AssemblyName>
+    <RootNamespace>ContentFactory.Shell.Wpf</RootNamespace>
+    <!-- ThemeMode (Fluent theme) is still marked experimental. -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <PackageReference Include="Microsoft.Extensions.Hosting" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Modules\Campaigns\ContentFactory.Campaigns.Application\ContentFactory.Campaigns.Application.csproj" />
+    <ProjectReference Include="..\Modules\Campaigns\ContentFactory.Campaigns.Infrastructure\ContentFactory.Campaigns.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\PromptEngine\ContentFactory.PromptEngine.Application\ContentFactory.PromptEngine.Application.csproj" />
+    <ProjectReference Include="..\Modules\PromptEngine\ContentFactory.PromptEngine.Infrastructure\ContentFactory.PromptEngine.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\ContentGeneration\ContentFactory.ContentGeneration.Application\ContentFactory.ContentGeneration.Application.csproj" />
+    <ProjectReference Include="..\Modules\ContentGeneration\ContentFactory.ContentGeneration.Infrastructure\ContentFactory.ContentGeneration.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\PublishingExport\ContentFactory.PublishingExport.Application\ContentFactory.PublishingExport.Application.csproj" />
+    <ProjectReference Include="..\Modules\PublishingExport\ContentFactory.PublishingExport.Infrastructure\ContentFactory.PublishingExport.Infrastructure.csproj" />
+    <ProjectReference Include="..\Shared\ContentFactory.Persistence.MariaDb\ContentFactory.Persistence.MariaDb.csproj" />
+    <ProjectReference Include="..\Modules\Settings\ContentFactory.Settings.Application\ContentFactory.Settings.Application.csproj" />
+    <ProjectReference Include="..\Modules\Settings\ContentFactory.Settings.Infrastructure\ContentFactory.Settings.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>

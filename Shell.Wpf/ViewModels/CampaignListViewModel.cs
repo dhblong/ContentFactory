@@ -1,0 +1,215 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using ContentFactory.Campaigns.Application;
+using ContentFactory.Campaigns.Application.Contracts;
+using ContentFactory.Shell.Wpf.Services;
+
+namespace ContentFactory.Shell.Wpf.ViewModels;
+
+public sealed partial class CampaignListViewModel : ObservableObject
+{
+    private readonly ICampaignService _service;
+    private readonly IDialogService _dialogs;
+    private bool _suppressEditorLoad;
+    private int _loadVersion;
+
+    public CampaignListViewModel(ICampaignService service, CampaignEditorViewModel editor, IDialogService dialogs)
+    {
+        _service = service;
+        _dialogs = dialogs;
+        Editor = editor;
+        Editor.Saved += (_, id) => RefreshAfterSaveCommand.Execute(id);
+    }
+
+    public CampaignEditorViewModel Editor { get; }
+
+    private static readonly CompareInfo Compare = CultureInfo.InvariantCulture.CompareInfo;
+
+    // Ignore case and accents so "den" finds "Đèn": many users type Vietnamese without diacritics.
+    private const CompareOptions SearchOptions = CompareOptions.IgnoreCase | CompareOptions.IgnoreNonSpace;
+
+    public ObservableCollection<CampaignSummaryDto> Items { get; } = [];
+
+    /// <summary>Items that pass the search text and state filter; what the list shows.</summary>
+    public ObservableCollection<CampaignSummaryDto> VisibleItems { get; } = [];
+
+    public IReadOnlyList<KeyValuePair<CampaignState?, string>> StateFilterOptions { get; } =
+    [
+        new(null, "Tất cả trạng thái"),
+        .. Enum.GetValues<CampaignState>().Select(s => new KeyValuePair<CampaignState?, string>(s, DisplayNames.Of(s))),
+    ];
+
+    [ObservableProperty]
+    public partial string SearchText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial CampaignState? StateFilter { get; set; }
+
+    public bool HasAnyCampaign => Items.Count > 0;
+
+    /// <summary>Campaigns exist but none passes the filter.</summary>
+    public bool HasNoMatch => Items.Count > 0 && VisibleItems.Count == 0;
+
+    partial void OnSearchTextChanged(string value) => ApplyFilter();
+
+    partial void OnStateFilterChanged(CampaignState? value) => ApplyFilter();
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(DeleteCommand))]
+    public partial CampaignSummaryDto? SelectedItem { get; set; }
+
+    partial void OnSelectedItemChanged(CampaignSummaryDto? value)
+    {
+        if (!_suppressEditorLoad)
+        {
+            LoadSelectedCommand.Execute(value);
+        }
+    }
+
+    [RelayCommand]
+    private async Task LoadAsync()
+    {
+        // Only the latest load may fill the list: an older one finishing later would bring back stale rows.
+        var version = ++_loadVersion;
+        var selectedId = SelectedItem?.Id;
+        var items = await _service.ListAsync(CancellationToken.None);
+        if (version != _loadVersion)
+        {
+            return;
+        }
+
+        _suppressEditorLoad = true;
+        try
+        {
+            Items.Clear();
+            foreach (var item in items)
+            {
+                Items.Add(item);
+            }
+
+            SelectedItem = Items.FirstOrDefault(i => i.Id == selectedId);
+        }
+        finally
+        {
+            _suppressEditorLoad = false;
+        }
+
+        ApplyFilter();
+    }
+
+    /// <summary>Closes the open campaign and clears the selection, so picking it again reloads it.</summary>
+    public void CloseCampaign()
+    {
+        _suppressEditorLoad = true;
+        SelectedItem = null;
+        _suppressEditorLoad = false;
+        Editor.Close();
+    }
+
+    // "Đ/đ" is a letter of its own, not a base letter plus a mark, so IgnoreNonSpace does not fold it.
+    private static string Fold(string text) => text.Replace('Đ', 'D').Replace('đ', 'd');
+
+    private void ApplyFilter()
+    {
+        var search = SearchText.Trim();
+        var selected = SelectedItem;
+        _suppressEditorLoad = true;
+        try
+        {
+            VisibleItems.Clear();
+            foreach (var item in Items.Where(i =>
+                         (StateFilter is not { } state || i.State == state) &&
+                         (search.Length == 0 || Compare.IndexOf(Fold(i.Name), Fold(search), SearchOptions) >= 0)))
+            {
+                VisibleItems.Add(item);
+            }
+
+            // The list control drops its selection while its items are rebuilt; put it back.
+            SelectedItem = selected;
+        }
+        finally
+        {
+            _suppressEditorLoad = false;
+        }
+
+        DeleteCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(HasAnyCampaign));
+        OnPropertyChanged(nameof(HasNoMatch));
+    }
+
+    /// <summary>The "Tải lại" button: refreshes the list and the open campaign.</summary>
+    [RelayCommand]
+    private async Task ReloadAsync()
+    {
+        await LoadAsync();
+        if (Editor.CampaignId is not { } id)
+        {
+            return;
+        }
+
+        if (Editor.IsDirty && !_dialogs.Confirm("Bỏ các thay đổi chưa lưu và tải lại chiến dịch?"))
+        {
+            return;
+        }
+
+        await Editor.LoadAsync(id);
+    }
+
+    [RelayCommand]
+    private async Task LoadSelectedAsync(CampaignSummaryDto? item)
+    {
+        if (item is null)
+        {
+            return;
+        }
+
+        await Editor.LoadAsync(item.Id);
+    }
+
+    [RelayCommand]
+    private void New()
+    {
+        _suppressEditorLoad = true;
+        SelectedItem = null;
+        _suppressEditorLoad = false;
+        Editor.StartNew();
+    }
+
+    [RelayCommand]
+    private async Task RefreshAfterSaveAsync(Guid savedId)
+    {
+        await LoadAsync();
+        _suppressEditorLoad = true;
+        SelectedItem = Items.FirstOrDefault(i => i.Id == savedId);
+        _suppressEditorLoad = false;
+    }
+
+    // Only a campaign the user can see in the list: the filter may hide the selected one.
+    private bool CanDelete() =>
+        SelectedItem is { State: CampaignState.Draft or CampaignState.Cancelled } item && VisibleItems.Contains(item);
+
+    [RelayCommand(CanExecute = nameof(CanDelete))]
+    private async Task DeleteAsync()
+    {
+        var item = SelectedItem!;
+        if (!_dialogs.Confirm($"Xóa chiến dịch \"{item.Name}\"?"))
+        {
+            return;
+        }
+
+        var result = await _service.DeleteAsync(item.Id, CancellationToken.None);
+        if (result.IsFailure)
+        {
+            _dialogs.ShowError(result.Error.Message);
+            return;
+        }
+
+        Editor.Close();
+        _suppressEditorLoad = true;
+        SelectedItem = null;
+        _suppressEditorLoad = false;
+        await LoadAsync();
+    }
+}

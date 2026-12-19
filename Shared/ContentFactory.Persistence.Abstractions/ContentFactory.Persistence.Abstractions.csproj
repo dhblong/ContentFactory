@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\ContentFactory.BuildingBlocks\ContentFactory.BuildingBlocks.csproj" />
+  </ItemGroup>
+</Project>

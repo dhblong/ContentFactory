@@ -1,0 +1,161 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:vm="clr-namespace:ContentFactory.Shell.Wpf.ViewModels"
+                    xmlns:sys="clr-namespace:System;assembly=System.Runtime">
+
+    <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    <vm:DisplayNameConverter x:Key="DisplayName" />
+    <vm:InverseBoolToVisibilityConverter x:Key="InverseBoolToVisibility" />
+    <vm:NullToCollapsedConverter x:Key="NullToCollapsed" />
+    <vm:NullToVisibleConverter x:Key="NullToVisible" />
+    <vm:ZeroToVisibleConverter x:Key="ZeroToVisible" />
+    <vm:StateBrushConverter x:Key="StateBrush" />
+    <vm:TotalPostsConverter x:Key="TotalPosts" />
+    <vm:PageIsConverter x:Key="PageIs" />
+
+    <SolidColorBrush x:Key="WarningTextBrush" Color="#D97706" />
+    <SolidColorBrush x:Key="DangerTextBrush" Color="#DC2626" />
+    <SolidColorBrush x:Key="SuccessBackBrush" Color="#DCFCE7" />
+    <SolidColorBrush x:Key="SuccessTextBrush" Color="#166534" />
+    <SolidColorBrush x:Key="ErrorBackBrush" Color="#FEE2E2" />
+    <SolidColorBrush x:Key="ErrorTextBrush" Color="#991B1B" />
+    <SolidColorBrush x:Key="NavBackBrush" Color="#F3F4F6" />
+
+    <Style x:Key="PageTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="22" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+
+    <Style x:Key="SectionTitle" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="15" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Margin" Value="0,0,0,8" />
+    </Style>
+
+    <Style x:Key="FieldLabel" TargetType="TextBlock">
+        <Setter Property="Margin" Value="0,10,0,4" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style x:Key="HintText" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorSecondaryBrush}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+        <Setter Property="Margin" Value="0,4,0,0" />
+    </Style>
+
+    <Style x:Key="Card" TargetType="Border">
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundFillColorDefaultBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource CardStrokeColorDefaultBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Padding" Value="16" />
+        <Setter Property="Margin" Value="0,0,0,12" />
+    </Style>
+
+    <!-- Coloured pill for a CampaignState; set DataContext-free via Tag binding to the state. -->
+    <Style x:Key="StatusBadge" TargetType="Border">
+        <Setter Property="Background" Value="{Binding Tag, RelativeSource={RelativeSource Self}, Converter={StaticResource StateBrush}, ConverterParameter=Back}" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="8,2" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+        <Setter Property="HorizontalAlignment" Value="Left" />
+    </Style>
+
+    <Style x:Key="StatusBadgeText" TargetType="TextBlock">
+        <Setter Property="Foreground" Value="{Binding Tag, RelativeSource={RelativeSource AncestorType=Border}, Converter={StaticResource StateBrush}}" />
+        <Setter Property="Text" Value="{Binding Tag, RelativeSource={RelativeSource AncestorType=Border}, Converter={StaticResource DisplayName}, TargetNullValue=Mới}" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+
+    <Style x:Key="ToolbarButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+        <Setter Property="Margin" Value="0,0,8,0" />
+        <Setter Property="Padding" Value="12,5" />
+    </Style>
+
+    <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource AccentButtonStyle}">
+        <Setter Property="Margin" Value="0,0,8,0" />
+        <Setter Property="Padding" Value="14,5" />
+    </Style>
+
+    <!-- Left navigation entry. Tag = true marks the current page (bind Tag with PageIs). -->
+    <Style x:Key="NavButton" TargetType="Button">
+        <Setter Property="Cursor" Value="Hand" />
+        <Setter Property="Margin" Value="8,2" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="Foreground" Value="{DynamicResource TextFillColorPrimaryBrush}" />
+        <!-- The template draws its own keyboard-focus ring. -->
+        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Button">
+                    <Border x:Name="Root" CornerRadius="6" Background="Transparent" Padding="11,8"
+                            BorderThickness="1" BorderBrush="Transparent">
+                        <Grid>
+                            <Border x:Name="Bar" Width="3" Height="16" CornerRadius="2" Margin="-12,0,0,0"
+                                    HorizontalAlignment="Left" Visibility="Collapsed"
+                                    Background="{DynamicResource AccentFillColorDefaultBrush}" />
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                        </Trigger>
+                        <Trigger Property="Tag">
+                            <Trigger.Value>
+                                <sys:Boolean>True</sys:Boolean>
+                            </Trigger.Value>
+                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource SubtleFillColorSecondaryBrush}" />
+                            <Setter TargetName="Bar" Property="Visibility" Value="Visible" />
+                            <Setter Property="FontWeight" Value="SemiBold" />
+                            <Setter Property="AutomationProperties.ItemStatus" Value="Trang hiện tại" />
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Root" Property="BorderBrush" Value="{DynamicResource AccentFillColorDefaultBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5" />
+                            <Setter Property="Cursor" Value="Arrow" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+
+    <!-- Toolbar button that disappears when its command cannot run (e.g. "Quay lại nháp" on a draft). -->
+    <Style x:Key="StateButton" TargetType="Button" BasedOn="{StaticResource ToolbarButton}">
+        <Style.Triggers>
+            <Trigger Property="IsEnabled" Value="False">
+                <Setter Property="Visibility" Value="Collapsed" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Success / error message strip; Tag = true for error. -->
+    <Style x:Key="MessageBar" TargetType="Border">
+        <Setter Property="Background" Value="{StaticResource SuccessBackBrush}" />
+        <Setter Property="TextElement.Foreground" Value="{StaticResource SuccessTextBrush}" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Padding" Value="12,8" />
+        <Style.Triggers>
+            <Trigger Property="Tag">
+                <Trigger.Value>
+                    <sys:Boolean>True</sys:Boolean>
+                </Trigger.Value>
+                <Setter Property="Background" Value="{StaticResource ErrorBackBrush}" />
+                <Setter Property="TextElement.Foreground" Value="{StaticResource ErrorTextBrush}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
+
+    <!-- Segoe Fluent Icons ships with Windows 11; Segoe MDL2 Assets covers Windows 10. -->
+    <Style x:Key="Icon" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+        <Setter Property="FontSize" Value="16" />
+        <Setter Property="VerticalAlignment" Value="Center" />
+    </Style>
+</ResourceDictionary>
