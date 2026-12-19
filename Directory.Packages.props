@@ -6,6 +6,7 @@
     <PackageVersion Include="AngleSharp" Version="1.5.2" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="Dapper" Version="2.1.100" />
+    <PackageVersion Include="Google.Apis.Auth" Version="1.80.0" />
     <PackageVersion Include="dbup-mysql" Version="6.1.0" />
     <PackageVersion Include="Markdig" Version="1.6.0" />
     <PackageVersion Include="Microsoft.Extensions.Configuration" Version="11.0.1" />
@@ -14,6 +15,7 @@
     <PackageVersion Include="Microsoft.Extensions.Http" Version="11.0.1" />
     <PackageVersion Include="MySqlConnector" Version="2.6.2" />
     <PackageVersion Include="ReverseMarkdown" Version="6.4.1" />
+    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="11.0.1" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
   </ItemGroup>
 </Project>

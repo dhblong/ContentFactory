@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ContentFactory.GoogleServices.Infrastructure</AssemblyName>
+    <RootNamespace>ContentFactory.GoogleServices.Infrastructure</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Google.Apis.Auth" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+    <PackageReference Include="Microsoft.Extensions.Http" />
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ContentFactory.GoogleServices.Application\ContentFactory.GoogleServices.Application.csproj" />
+    <ProjectReference Include="..\..\..\Shared\ContentFactory.Persistence.Abstractions\ContentFactory.Persistence.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,6 +1,7 @@
 using ContentFactory.Campaigns.Infrastructure;
 using ContentFactory.ContentGeneration.Infrastructure;
 using ContentFactory.Crawler.Infrastructure;
+using ContentFactory.GoogleServices.Infrastructure;
 using ContentFactory.Persistence.MariaDb;
 using ContentFactory.PromptEngine.Infrastructure;
 using ContentFactory.PublishingExport.Infrastructure;
@@ -32,7 +33,8 @@ public static class CompositionRoot
             .AddContentGenerationModule(configuration)
             .AddPublishingExportModule(configuration)
             .AddCrawlerModule()
-            .AddSeoAuditModule();
+            .AddSeoAuditModule()
+            .AddGoogleServicesModule();
 
         services.AddSingleton<DatabaseStartup>();
         services.AddSingleton<IDialogService, WpfDialogService>();
@@ -40,6 +42,7 @@ public static class CompositionRoot
         services.AddSingleton<CampaignListViewModel>();
         services.AddTransient<DatabaseSettingsViewModel>();
         services.AddTransient<AiSettingsViewModel>();
+        services.AddTransient<GoogleServicesSettingsViewModel>();
         services.AddTransient<SettingsViewModel>();
         services.AddSingleton<Func<SettingsViewModel>>(sp => sp.GetRequiredService<SettingsViewModel>);
         // One instance for the whole session: a crawl keeps running and keeps its results while other pages are shown.

@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>ContentFactory.GoogleServices.Domain</AssemblyName>
+    <RootNamespace>ContentFactory.GoogleServices.Domain</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\Shared\ContentFactory.BuildingBlocks\ContentFactory.BuildingBlocks.csproj" />
+  </ItemGroup>
+</Project>

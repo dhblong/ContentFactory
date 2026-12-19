@@ -10,7 +10,7 @@ public sealed class DependencyRulesTests
     private const string Markup = "ContentFactory.Markup";
     private const string Shell = "Shell.Wpf";
 
-    private static readonly string[] Modules = ["Campaigns", "PromptEngine", "ContentGeneration", "PublishingExport", "Settings", "Crawler", "SeoAudit"];
+    private static readonly string[] Modules = ["Campaigns", "PromptEngine", "ContentGeneration", "PublishingExport", "Settings", "Crawler", "SeoAudit", "GoogleServices"];
 
     private static readonly Dictionary<string, string[]> ExpectedReferences = BuildExpectedReferences();
 
