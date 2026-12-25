@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace ContentFactory.ContentGeneration.IntegrationTests;
 
+[Collection("MariaDb")]
 public sealed class DapperWrittenArticleRepositoryTests(MariaDbFixture fixture) : IClassFixture<MariaDbFixture>
 {
     private static readonly DateTime Now = new(2026, 12, 25, 8, 0, 0, DateTimeKind.Utc);

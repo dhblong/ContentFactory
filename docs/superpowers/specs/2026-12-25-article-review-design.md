@@ -1,6 +1,6 @@
 # Đợt 3: AI chấm văn phong và người dùng duyệt bài
 
-> Trạng thái: CHỜ DUYỆT (2026-12-25). Đợt 2 chưa chạy với AI thật, nên ngưỡng điểm và cách chấm cần chỉnh lại sau lần thử đầu.
+> Trạng thái: ĐÃ DUYỆT (2026-12-25). Đợt 2 chưa chạy với AI thật, nên ngưỡng điểm và cách chấm cần chỉnh lại sau lần thử đầu.
 
 ## Mục đích
 Bài viết hàng loạt phải đúng văn phong và người dùng không phải đọc kỹ mọi bài như nhau: AI chấm và sửa tối đa một lần, bài có vấn đề được đưa lên đầu, người dùng quyết định cuối cùng.
@@ -52,3 +52,11 @@ Chấm và sửa tính vào cùng mức trần của chiến dịch, giữ chỗ
 
 ## Kiểm thử
 Tính điểm, bỏ câu trích bịa, chỉ nhận bản sửa tốt hơn, tối đa một lần sửa; mức trần gồm cả chấm và sửa; duyệt đúng phiên bản khi có bản mới xuất hiện; sửa tay và trả lại trên MariaDB thật; hiển thị màn hình duyệt.
+
+## Quyết định khi làm
+- Chấm và sửa không giữ chỗ bài: khi lưu, app so số phiên bản. Hai cửa sổ cùng chấm có thể tốn tiền hai lần, nhưng không ghi đè lên nhau.
+- Chỉ bản AI viết mới được tự sửa. Bản người dùng sửa và bản viết lại theo ghi chú chỉ được chấm.
+- Bản sửa bị loại khi điểm không cao hơn, mất từ khóa chính, mất dấu `[CẦN KIỂM TRA]`, mất tiêu đề hoặc meta, hoặc ngắn dưới 70% bản trước. Bản bị loại vẫn được lưu để xem.
+- AI chấm trả lời không đúng dạng thì hỏi lại một lần. Vẫn hỏng thì ghi "Chưa chấm được", không lưu điểm.
+- Mục bị chấm "sai" mà không có câu trích thật thì hạ xuống "lệch nhẹ".
+- Điểm chấm thử bài mẫu chỉ hiện trên màn hình, không lưu và không tính vào chi phí chiến dịch nào.

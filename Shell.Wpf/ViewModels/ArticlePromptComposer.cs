@@ -23,7 +23,11 @@ public sealed record ComposedPrompt(TopicItemViewModel Article, int Variant, int
 }
 
 /// <param name="Error">Có giá trị khi không ghép được; khi đó danh sách rỗng.</param>
-public sealed record ComposedPrompts(IReadOnlyList<ComposedPrompt> Items, string? Warning, string? Error);
+public sealed record ComposedPrompts(IReadOnlyList<ComposedPrompt> Items, string? Warning, string? Error)
+{
+    /// <summary>Văn phong của chiến dịch; null khi chưa chọn hoặc đã bị xóa.</summary>
+    public StyleGuide? Guide { get; init; }
+}
 
 /// <summary>Ghép prompt của mọi bài từ thiết lập chiến dịch, kế hoạch bài và văn phong. Không gọi AI.</summary>
 public sealed class ArticlePromptComposer(IArticlePromptBuilder builder, IWritingStyleService styles)
@@ -58,7 +62,10 @@ public sealed class ArticlePromptComposer(IArticlePromptBuilder builder, IWritin
                 : new ComposedPrompts(
                     [.. result.Value.Select(p => new ComposedPrompt(campaign.Articles[p.Article], p.Variant, details.VariantsPerTopic, p.System, p.User, p.FullText))],
                     articles.Count == 0 ? null : warning,
-                    null);
+                    null)
+                {
+                    Guide = guide,
+                };
         }
         catch (Exception ex)
         {

@@ -24,11 +24,14 @@ public enum WrittenFilter
     Failed,
     Done,
     NotDone,
+    ToReview,
+    Returned,
+    Approved,
 }
 
 /// <summary>Tab "Bài đã viết": viết thử, viết hàng loạt, theo dõi và đọc bài. Lần chạy vẫn tiếp tục khi mở chiến dịch khác.</summary>
 public sealed partial class WrittenArticlesViewModel(
-    IArticleWritingService writing, ArticlePromptComposer composer, IMarkupConverter markup, IKeepAwake keepAwake, IDialogService dialogs, WritingHost host) : ObservableObject
+    IArticleWritingService writing, IArticleReviewService reviews, ArticlePromptComposer composer, IMarkupConverter markup, IKeepAwake keepAwake, IDialogService dialogs, WritingHost host) : ObservableObject
 {
     private const int TrialSize = 5;
 
@@ -59,6 +62,9 @@ public sealed partial class WrittenArticlesViewModel(
         new(WrittenFilter.Failed, "Lỗi"),
         new(WrittenFilter.Done, "Đã có nội dung"),
         new(WrittenFilter.NotDone, "Chưa viết"),
+        new(WrittenFilter.ToReview, "Chờ duyệt, bài cần xem trước"),
+        new(WrittenFilter.Returned, "Bị trả lại"),
+        new(WrittenFilter.Approved, "Đã duyệt"),
     ];
 
     [ObservableProperty]
@@ -166,7 +172,13 @@ public sealed partial class WrittenArticlesViewModel(
         UpdateSummary();
     }
 
-    partial void OnSelectedChanged(WrittenItemViewModel? value) => ShowVersions(value);
+    partial void OnSelectedChanged(WrittenItemViewModel? value)
+    {
+        ReturnNote = string.Empty;
+        ShowVersions(value);
+    }
+
+    partial void OnSelectedVersionChanged(WrittenVersionOption? value) => NotifyReviewCommands();
 
     /// <summary>Ghép prompt hiện tại và đọc các bài đã viết của chiến dịch đang mở.</summary>
     public async Task LoadAsync()
@@ -191,6 +203,14 @@ public sealed partial class WrittenArticlesViewModel(
 
             _campaignId = campaign.CampaignId;
             _state = state;
+            _guide = StyleReviewText.ToGuide(composed.Guide);
+            if (opened)
+            {
+                _reviewErrors.Clear();
+                ThresholdText = state.Review.Threshold.ToString(CultureInfo.InvariantCulture);
+                ReviewAfterWriting = state.Review.AfterWriting;
+            }
+
             var social = campaign.Details.ContentType == CampaignContentType.Social;
             var records = state.Articles.ToDictionary(a => a.Job.Key);
             var checkedKeys = Items.Where(i => i.IsTrial).Select(i => i.Job.Key).ToHashSet();
@@ -202,7 +222,13 @@ public sealed partial class WrittenArticlesViewModel(
                     var key = new ArticleKey(p.Article.Id, p.Variant);
                     var plan = p.Article.Plan;
                     var job = new ArticleJob(key, ((p.Article.Number - 1) * p.Variants) + p.Variant, p.System, p.User, plan?.MainKeyword, plan?.WordCount, social);
-                    return new WrittenItemViewModel(job, p.Label, p.FileName, records.GetValueOrDefault(key)) { Notes = notes.GetValueOrDefault(key, []) };
+                    return new WrittenItemViewModel(job, p.Label, p.FileName, records.GetValueOrDefault(key)) 
+                    {
+                        Notes = notes.GetValueOrDefault(key, []),
+                        GuideHash = _guide?.Hash,
+                        Threshold = Math.Max(Threshold, 0),
+                        ReviewError = _reviewErrors.GetValueOrDefault(key),
+                    };
                 }),
             ];
             _byKey = Items.ToDictionary(i => i.Job.Key);
@@ -224,6 +250,8 @@ public sealed partial class WrittenArticlesViewModel(
                 ErrorText = null;
                 ParallelText = state.Settings.Parallel.ToString(CultureInfo.InvariantCulture);
                 _savedAiName = state.Settings.AiName;
+                _savedReviewAiName = state.Review.AiName;
+                SelectedReviewModel = null;
                 RefreshAiModels();
                 CapText = CapFrom(state.Settings, SelectedAiModel);
             }
@@ -267,6 +295,7 @@ public sealed partial class WrittenArticlesViewModel(
     public void RefreshAiModels()
     {
         var previous = SelectedAiModel?.Name ?? _savedAiName;
+        _savedReviewAiName = SelectedReviewModel?.Name ?? _savedReviewAiName;
         var models = writing.ListAiModels();
         AiModels.Clear();
         foreach (var model in models)
@@ -275,6 +304,7 @@ public sealed partial class WrittenArticlesViewModel(
         }
 
         SelectedAiModel = AiModels.FirstOrDefault(m => m.Name == previous) ?? AiModels.FirstOrDefault(m => m.IsDefault) ?? AiModels.FirstOrDefault();
+        RefreshReviewModels();
         HasAiModels = AiModels.Count > 0;
         NotifyState();
     }
@@ -287,9 +317,12 @@ public sealed partial class WrittenArticlesViewModel(
         _state = new WritingState([], WritingSpend.None, WritingSettings.Default);
         Items = [];
         _byKey = [];
+        _guide = null;
+        EndEdit();
         VisibleItems.Clear();
         Selected = null;
         SelectedAiModel = null;
+        SelectedReviewModel = null;
         Warning = null;
         ErrorText = null;
         Notice = null;
@@ -313,6 +346,7 @@ public sealed partial class WrittenArticlesViewModel(
         StopCommand.NotifyCanExecuteChanged();
         ExportMarkdownCommand.NotifyCanExecuteChanged();
         ExportHtmlCommand.NotifyCanExecuteChanged();
+        NotifyReviewCommands();
     }
 
     public bool IsWriting(Guid campaignId) => IsRunning && _runningId == campaignId;
@@ -327,7 +361,7 @@ public sealed partial class WrittenArticlesViewModel(
         }
     }
 
-    private bool CanStart() => IsIdle && Items.Count > 0 && SelectedAiModel is not null && host.State() is not (null or CampaignState.Cancelled or CampaignState.Running);
+    private bool CanStart() => IsIdle && !IsEditing && Items.Count > 0 && SelectedAiModel is not null && host.State() is not (null or CampaignState.Cancelled or CampaignState.Running);
 
     private bool CanTrial() => CanStart() && CanChooseTrial && Items.Any(i => i.IsTrial);
 
@@ -381,7 +415,7 @@ public sealed partial class WrittenArticlesViewModel(
         var estimate = writing.Estimate(_state, Jobs(items), model);
         var vi = KeywordRowViewModel.Vietnamese;
         var message = string.Create(vi, $"Viết {items.Count:N0} bài bằng {model.Name}?\n\nƯớc tính: {Describe(estimate)}\nĐã dùng: {Describe(_state.Spend)}\nMức trần: ")
-            + (settings.CapUsd is { } usd ? string.Create(vi, $"{usd:0.##} USD") : settings.CapTokens is { } tokens ? string.Create(vi, $"{tokens:N0} token") : "không đặt")
+            + DescribeCap(settings)
             + (Items.Any(i => i.HasContent) ? "" : "\n\nBạn chưa viết thử bài nào. Nên viết thử vài bài trước để xem có ưng không.");
         if (!dialogs.Confirm(message) || _campaignId is not { } id || !IsIdle)
         {
@@ -465,9 +499,36 @@ public sealed partial class WrittenArticlesViewModel(
     [RelayCommand]
     private void OpenSettings() => SettingsOpener?.Invoke(SettingsViewModel.AiTab);
 
+    private sealed record RunResult(WritingEnded End, string? Error, string Done);
+
     private void Start(List<WrittenItemViewModel> items, WritingSettings settings, bool changesState)
     {
-        // Hộp thoại và lần lưu ở trên có thể chờ lâu: kiểm tra lại để không chạy hai lần cùng lúc.
+        var (jobs, model, guide, reviewer) = (Jobs(items), SelectedAiModel!, _guide, SelectedReviewModel);
+        var review = new ReviewSettings(reviewer?.Name, Math.Max(Threshold, 0), ReviewAfterWriting);
+        Begin(async id =>
+        {
+            await reviews.SaveSettingsAsync(id, review, CancellationToken.None);
+            var end = await ConsumeAsync(id, writing.WriteAsync(id, jobs, model, settings, _pause.Token, _stop.Token));
+            var error = changesState ? await FinishCampaignAsync(id, jobs) : null;
+            if (!review.AfterWriting || end.End != WritingEnd.Finished || guide is null || reviewer is null)
+            {
+                return new RunResult(end, error, "Đã viết xong.");
+            }
+
+            var keys = jobs.Select(j => j.Key).ToHashSet();
+            List<ArticleRecord> written = [.. (await writing.GetAsync(id, CancellationToken.None)).Articles.Where(a => keys.Contains(a.Job.Key) && reviews.NeedsReview(a, review.Threshold))];
+            if (written.Count > 0)
+            {
+                end = await ConsumeAsync(id, reviews.ReviewAsync(id, written, guide, reviewer, settings, review, false, _pause.Token, _stop.Token));
+            }
+
+            return new RunResult(end, error, "Đã viết và chấm xong.");
+        });
+    }
+
+    private void Begin(Func<Guid, Task<RunResult>> work)
+    {
+        // Hộp thoại và lần lưu trước đó có thể chờ lâu: kiểm tra lại để không chạy hai lần cùng lúc.
         if (!IsIdle || _campaignId is not { } id)
         {
             return;
@@ -480,62 +541,72 @@ public sealed partial class WrittenArticlesViewModel(
         IsRunning = true;
         Notice = null;
         NotifyState();
-        Run = RunAsync(id, Jobs(items), SelectedAiModel!, settings, changesState);
+        Run = RunAsync(id, work);
     }
 
-    private async Task RunAsync(Guid id, List<ArticleJob> jobs, AiModelChoice model, WritingSettings settings, bool changesState)
+    private async Task RunAsync(Guid id, Func<Guid, Task<RunResult>> work)
     {
-        var end = new WritingEnded(WritingEnd.Halted, null);
+        RunResult result;
         keepAwake.Set(true);
         try
         {
-            await foreach (var item in writing.WriteAsync(id, jobs, model, settings, _pause.Token, _stop.Token))
-            {
-                if (item is WritingEnded ended)
-                {
-                    end = ended;
-                }
-                else if (item is ArticleChanged change && _campaignId == id)
-                {
-                    Apply(change);
-                }
-            }
+            result = await work(id);
         }
         catch (Exception ex)
         {
-            end = new WritingEnded(WritingEnd.Halted, ex.Message);
+            result = new RunResult(new WritingEnded(WritingEnd.Halted, ex.Message), null, "");
         }
         finally
         {
             keepAwake.Set(false);
         }
 
-        string? error = null;
-        if (changesState)
-        {
-            error = await FinishCampaignAsync(id, jobs);
-        }
-
         _runningId = null;
         IsRunning = false;
         IsStopping = false;
+        var message = result.End.Message ?? result.Error;
         if (_campaignId == id)
         {
             await LoadAsync();
-            Notice = end.End switch
+            Notice = result.End.End switch
             {
-                WritingEnd.Finished => FailedItems().Count is > 0 and var failed ? $"Đã chạy xong, còn {failed} bài lỗi." : "Đã viết xong.",
+                WritingEnd.Finished => FailedItems().Count is > 0 and var failed ? $"Đã chạy xong, còn {failed} bài lỗi."
+                    : _reviewErrors.Count > 0 ? $"Đã chạy xong, còn {_reviewErrors.Count} bài AI chưa làm được."
+                    : result.Done,
                 WritingEnd.Paused => "Đã tạm dừng.",
                 _ => null,
             };
-            ErrorText = end.Message ?? error;
+            ErrorText = message;
         }
-        else if ((end.Message ?? error) is { } message)
+        else if (message is not null)
         {
             dialogs.ShowError(message);
         }
 
         NotifyState();
+    }
+
+    /// <summary>Đọc hết sự kiện của một lần chạy; chỉ cập nhật màn hình khi chiến dịch đó đang mở.</summary>
+    private async Task<WritingEnded> ConsumeAsync(Guid id, IAsyncEnumerable<WritingEvent> events)
+    {
+        var end = new WritingEnded(WritingEnd.Halted, null);
+        await foreach (var item in events)
+        {
+            switch (item)
+            {
+                case WritingEnded ended:
+                    end = ended;
+                    break;
+                case ArticleChanged change when _campaignId == id:
+                    Apply(change);
+                    break;
+                case ReviewProgress progress when _campaignId == id:
+                    Apply(progress);
+                    break;
+            }
+        }
+
+        return end;
     }
 
     private async Task<string?> FinishCampaignAsync(Guid id, List<ArticleJob> jobs)
@@ -558,11 +629,12 @@ public sealed partial class WrittenArticlesViewModel(
         if (_byKey.TryGetValue(change.Article.Job.Key, out var item))
         {
             var wasShown = Matches(item);
+            var number = item.Current?.Number;
             item.Record = change.Article;
             if (change.Article.Status == ArticleStatus.Done)
             {
                 item.Notes = writing.Check([change.Article]).GetValueOrDefault(change.Article.Job.Key, []);
-                if (Selected == item)
+                if (Selected == item && item.Current?.Number != number)
                 {
                     ShowVersions(item);
                 }
@@ -572,6 +644,23 @@ public sealed partial class WrittenArticlesViewModel(
             {
                 ApplyFilter();
             }
+        }
+
+        UpdateSummary();
+    }
+
+    private void Apply(ReviewProgress progress)
+    {
+        _state = _state with { Spend = progress.Spend };
+        if (progress.Error is not null)
+        {
+            _reviewErrors[progress.Key] = progress.Error;
+        }
+
+        if (_byKey.TryGetValue(progress.Key, out var item))
+        {
+            item.Activity = progress.Activity;
+            item.ReviewError = progress.Error;
         }
 
         UpdateSummary();
@@ -604,6 +693,9 @@ public sealed partial class WrittenArticlesViewModel(
         WrittenFilter.Failed => item.IsFailed,
         WrittenFilter.Done => item.HasContent,
         WrittenFilter.NotDone => !item.HasContent,
+        WrittenFilter.ToReview => item.IsPending,
+        WrittenFilter.Returned => item.Review.Decision == ReviewDecision.Returned,
+        WrittenFilter.Approved => item.Review.Decision == ReviewDecision.Approved,
         _ => true,
     };
 
@@ -611,7 +703,8 @@ public sealed partial class WrittenArticlesViewModel(
     {
         var selected = Selected;
         VisibleItems.Clear();
-        foreach (var item in Items.Where(Matches))
+        var shown = Items.Where(Matches);
+        foreach (var item in Filter == WrittenFilter.ToReview ? shown.OrderBy(i => i.Priority).ThenBy(i => i.Review.Score?.Points ?? -1) : shown)
         {
             VisibleItems.Add(item);
         }
@@ -644,10 +737,16 @@ public sealed partial class WrittenArticlesViewModel(
         RetryFailedCommand.NotifyCanExecuteChanged();
         ExportMarkdownCommand.NotifyCanExecuteChanged();
         ExportHtmlCommand.NotifyCanExecuteChanged();
+        UpdateReviewSummary();
     }
 
     private static string Describe(WritingEstimate estimate) => string.Create(
         KeywordRowViewModel.Vietnamese, $"khoảng {estimate.Tokens:N0} token{(estimate.Usd is { } usd ? string.Create(KeywordRowViewModel.Vietnamese, $", {usd:0.00##} USD") : "")}");
+
+    private static string DescribeCap(WritingSettings settings) =>
+        settings.CapUsd is { } usd ? string.Create(KeywordRowViewModel.Vietnamese, $"{usd:0.##} USD")
+        : settings.CapTokens is { } tokens ? string.Create(KeywordRowViewModel.Vietnamese, $"{tokens:N0} token")
+        : "không đặt";
 
     private static string Describe(WritingSpend spend)
     {
@@ -702,10 +801,10 @@ public sealed partial class WrittenArticlesViewModel(
 
     private async void ShowVersions(WrittenItemViewModel? item)
     {
-        Versions = item?.Current is { } current ? [new WrittenVersionOption($"Bản {current.Number}", current)] : [];
+        Versions = item?.Current is { } current ? [WrittenVersionOption.From(current, current.Number)] : [];
         SelectedVersion = Versions.Count > 0 ? Versions[0] : null;
         HasManyVersions = false;
-        if (item?.Current is not { Number: > 1 } || _campaignId is not { } id)
+        if (item?.Current is not { } used || (used.Number == 1 && !item.Review.AutoRevised) || _campaignId is not { } id)
         {
             return;
         }
@@ -715,8 +814,8 @@ public sealed partial class WrittenArticlesViewModel(
             var all = await writing.ListVersionsAsync(id, item.Job.Key, CancellationToken.None);
             if (Selected == item && all.Count > 1)
             {
-                Versions = [.. all.Select((a, i) => new WrittenVersionOption(i == 0 ? $"Bản {a.Number} (đang dùng)" : $"Bản {a.Number}", a))];
-                SelectedVersion = Versions[0];
+                Versions = [.. all.Select(a => WrittenVersionOption.From(a, used.Number))];
+                SelectedVersion = Versions.FirstOrDefault(v => v.Article.Number == used.Number) ?? Versions[0];
                 HasManyVersions = true;
             }
         }
@@ -746,7 +845,9 @@ public sealed partial class WrittenArticlesViewModel(
         }
     }
 
-    private bool CanExport() => Items.Any(i => i.HasContent);
+    private List<WrittenItemViewModel> ToExport() => [.. Items.Where(i => i.HasContent && (!ExportOnlyApproved || i.Review.Decision == ReviewDecision.Approved))];
+
+    private bool CanExport() => ToExport().Count > 0;
 
     [RelayCommand(CanExecute = nameof(CanExport))]
     private Task ExportMarkdownAsync() => ExportAsync(".md", a => a.Markdown);
@@ -756,7 +857,7 @@ public sealed partial class WrittenArticlesViewModel(
 
     private async Task ExportAsync(string extension, Func<WrittenArticle, string> text)
     {
-        var files = Items.Where(i => i.HasContent).Select(i => (i.FileName + extension, (Func<string>)(() => text(i.Current!)))).ToList();
+        var files = ToExport().Select(i => (i.FileName + extension, (Func<string>)(() => text(i.Current!)))).ToList();
         Notice = await FolderExport.WriteAsync(dialogs, files) ?? Notice;
     }
 

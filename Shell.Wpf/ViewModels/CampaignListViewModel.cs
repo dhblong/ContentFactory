@@ -147,7 +147,9 @@ public sealed partial class CampaignListViewModel : ObservableObject
 
     /// <summary>Kết quả chia bài tốn tiền AI nên phải hỏi trước khi mở chiến dịch khác.</summary>
     private bool MayLeave(Guid? next) =>
-        !Editor.Plan.HasUnsavedWork || Editor.CampaignId == next || _dialogs.Confirm("Bỏ kết quả chia bài chưa lưu của chiến dịch đang mở?");
+        Editor.CampaignId == next
+        || ((!Editor.Plan.HasUnsavedWork || _dialogs.Confirm("Bỏ kết quả chia bài chưa lưu của chiến dịch đang mở?"))
+            && (!Editor.Written.HasUnsavedEdit || _dialogs.Confirm("Bỏ phần bài viết đang sửa chưa lưu?")));
 
     /// <summary>Closes the open campaign and clears the selection, so picking it again reloads it.</summary>
     public void CloseCampaign()

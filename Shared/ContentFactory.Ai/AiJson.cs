@@ -9,7 +9,7 @@ namespace ContentFactory.Ai;
 public static class AiJson
 {
     // Giữ nguyên chữ có dấu trong prompt; dấu nháy và xuống dòng vẫn được thoát.
-    private static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+    public static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
     public static async Task<string> CallAsync<TReply>(
         IEnumerable<IAiJsonClient> clients, AiModelChoice model, string prompt, string schema, CancellationToken ct)
@@ -77,7 +77,7 @@ public static class AiJson
     /// Lấy đối tượng JSON trong câu trả lời: một số model vẫn viết phần suy nghĩ, lời dẫn hoặc bọc ```json dù đã yêu cầu JSON thuần.
     /// Có nhiều đối tượng thì lấy cái dài nhất; không có thì trả nguyên văn để nơi gọi báo lỗi.
     /// </summary>
-    private static string ExtractObject(string reply)
+    public static string ExtractObject(string reply)
     {
         const string ThinkStart = "<think>";
         const string ThinkEnd = "</think>";

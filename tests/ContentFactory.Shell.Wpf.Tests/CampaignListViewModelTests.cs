@@ -500,7 +500,7 @@ public sealed class CampaignListViewModelTests
 
     private MainViewModel Main(IDatabaseMigrator migrator) =>
         new(_list, CrawlerVm.Create(new FakeCrawler(), _service, _dialogs), new KeywordsViewModel(_keywords, _dialogs),
-            new WritingStylesViewModel(new FakeWritingStyleService(), _dialogs),
+            new WritingStylesViewModel(new FakeWritingStyleService(), _dialogs, EditorVm.NoReview()),
             new DatabaseStartup(migrator, new FakeSettingsService()), NewSettings);
 
     [Fact]

@@ -2,13 +2,14 @@ using System.Collections.ObjectModel;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ContentFactory.Ai;
+using ContentFactory.ContentGeneration.Application;
 using ContentFactory.Shell.Wpf.Services;
 using ContentFactory.WritingStyles.Application;
 
 namespace ContentFactory.Shell.Wpf.ViewModels;
 
 /// <summary>Trang "Bài viết mẫu": danh sách văn phong; mỗi văn phong tự giữ phần đang soạn nên chuyển qua lại không mất chữ.</summary>
-public sealed partial class WritingStylesViewModel(IWritingStyleService service, IDialogService dialogs) : ObservableObject
+public sealed partial class WritingStylesViewModel(IWritingStyleService service, IDialogService dialogs, IArticleReviewService reviews) : ObservableObject
 {
     public event EventHandler? StylesChanged;
 
@@ -49,6 +50,7 @@ public sealed partial class WritingStylesViewModel(IWritingStyleService service,
         foreach (var style in Styles)
         {
             style.AnalyzeCommand.NotifyCanExecuteChanged();
+            style.ScoreSamplesCommand.NotifyCanExecuteChanged();
         }
     }
 
@@ -143,5 +145,5 @@ public sealed partial class WritingStylesViewModel(IWritingStyleService service,
     private void OpenSettings() => SettingsOpener?.Invoke(SettingsViewModel.AiTab);
 
     private WritingStyleItemViewModel Item(WritingStyleDto style) =>
-        new(service, dialogs, style, () => SelectedAiModel, () => StylesChanged?.Invoke(this, EventArgs.Empty));
+        new(service, dialogs, reviews, style, () => SelectedAiModel, () => StylesChanged?.Invoke(this, EventArgs.Empty));
 }

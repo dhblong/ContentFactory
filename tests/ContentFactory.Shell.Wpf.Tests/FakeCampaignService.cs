@@ -19,6 +19,8 @@ internal sealed class FakeCampaignService : ICampaignService
     /// <summary>Each queued gate holds back one ListAsync call; its result is the data as it was when the call started.</summary>
     public Queue<TaskCompletionSource> ListGates { get; } = [];
 
+    public void SetStyle(Guid id, Guid styleId) => _store[id] = _store[id] with { WritingStyleId = styleId };
+
     public CampaignDto Seed(string name, CampaignState state = CampaignState.Draft, params string[] topics)
     {
         var dto = New(new CampaignDetailsInput(name, null, CampaignContentType.Seo, "vi", null, 1)) with

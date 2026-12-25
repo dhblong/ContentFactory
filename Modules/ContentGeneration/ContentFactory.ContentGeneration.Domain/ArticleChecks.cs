@@ -45,13 +45,26 @@ public static partial class ArticleChecks
             }
         }
 
-        var marks = ToVerify().Count(article.ToMarkdown());
+        var marks = CountToVerify(article);
         if (marks > 0)
         {
             notes.Add($"{marks} chỗ cần kiểm tra");
         }
 
         return notes;
+    }
+
+    /// <summary>Số dấu [CẦN KIỂM TRA: …] còn trong bài.</summary>
+    public static int CountToVerify(ArticleText article)
+    {
+        ArgumentNullException.ThrowIfNull(article);
+        return ToVerify().Count(article.ToMarkdown());
+    }
+
+    public static bool Mentions(ArticleText article, string keyword)
+    {
+        ArgumentNullException.ThrowIfNull(article);
+        return Contains(article.ToMarkdown(), keyword);
     }
 
     /// <summary>Với mỗi bài trùng tiêu đề hoặc trùng nhiều câu chữ: vị trí của bài giống nó nhất.</summary>

@@ -16,7 +16,7 @@ public sealed class WritingStylesViewModelTests
     private async Task<WritingStylesViewModel> PageAsync()
     {
         _service.AiModels.Add(Gemini);
-        var page = new WritingStylesViewModel(_service, _dialogs);
+        var page = new WritingStylesViewModel(_service, _dialogs, EditorVm.NoReview());
         await page.LoadCommand.ExecuteAsync(null);
         return page;
     }
@@ -268,5 +268,27 @@ public sealed class WritingStylesViewModelTests
     private sealed class Pages(Func<Uri, FetchResult> reply) : IPageFetcher
     {
         public Task<FetchResult> FetchAsync(Uri url, CancellationToken ct) => Task.FromResult(reply(url));
+    }
+
+    [Fact]
+    public async Task Sample_articles_are_scored_against_the_rules_on_screen()
+    {
+        var service = new FakeWritingStyleService();
+        service.Seed("Tư vấn", StyleGuide.Empty, "Bài 1", "Bài 2");
+        service.AiModels.Add(new("AI", ContentFactory.Ai.AiKind.OpenAI, "k", "m", "", true));
+        var ai = new ContentFactory.ContentGeneration.Tests.QueueAi();
+        var vm = new WritingStylesViewModel(service, new FakeDialogService(), EditorVm.NoReview(ai));
+        await vm.LoadCommand.ExecuteAsync(null);
+        var style = vm.Selected!;
+        Assert.False(style.ScoreSamplesCommand.CanExecute(null));
+
+        style.Fields[0].Value = "xưng mình, gọi bạn";
+        ai.Replies(ReviewBench.Good, "hỏng", "hỏng");
+        await style.ScoreSamplesCommand.ExecuteAsync(null);
+
+        Assert.Equal("100 điểm", style.Samples[0].ScoreText);
+        Assert.StartsWith("Chưa chấm được", style.Samples[1].ScoreText);
+        Assert.Contains("Đã chấm 1 bài mẫu, thấp nhất 100 điểm", style.Notice);
+        Assert.False(style.IsAnalyzing);
     }
 }

@@ -1,5 +1,3 @@
-using System.Runtime.CompilerServices;
-using System.Threading.Channels;
 using ContentFactory.Ai;
 using ContentFactory.ContentGeneration.Domain;
 
@@ -21,7 +19,10 @@ public sealed class ArticleWritingService(IWrittenArticleRepository repository, 
             articles = [.. articles.Select(a => a.Status == ArticleStatus.Writing ? a with { Status = ArticleStatus.Waiting } : a)];
         }
 
-        return new WritingState(articles, await repository.GetSpendAsync(campaignId, ct), await repository.GetSettingsAsync(campaignId, ct));
+        return new WritingState(articles, await repository.GetSpendAsync(campaignId, ct), await repository.GetSettingsAsync(campaignId, ct))
+        {
+            Review = await repository.GetReviewSettingsAsync(campaignId, ct),
+        };
     }
 
     public WritingEstimate Estimate(WritingState state, IReadOnlyList<ArticleJob> jobs, AiModelChoice model)
@@ -42,33 +43,15 @@ public sealed class ArticleWritingService(IWrittenArticleRepository repository, 
         return written.Select((w, i) => (w.Job.Key, Notes: (IReadOnlyList<string>)
             [
                 .. ArticleChecks.Inspect(w.Text, w.Job.MainKeyword, w.Job.WordCount, w.Job.Social),
-                .. duplicates.TryGetValue(i, out var other) ? [$"Trùng nhiều với bài \"{written[other].Text.Title ?? $"số {written[other].Job.Position + 1}"}\""] : Array.Empty<string>(),
+                .. duplicates.TryGetValue(i, out var other) ? [$"{ArticleNotes.Duplicate} \"{written[other].Text.Title ?? $"số {written[other].Job.Position + 1}"}\""] : Array.Empty<string>(),
             ])).ToDictionary(n => n.Key, n => n.Notes);
     }
 
-    public async IAsyncEnumerable<WritingEvent> WriteAsync(
-        Guid campaignId, IReadOnlyList<ArticleJob> jobs, AiModelChoice model, WritingSettings settings, CancellationToken pause, [EnumeratorCancellation] CancellationToken stop)
+    public IAsyncEnumerable<WritingEvent> WriteAsync(
+        Guid campaignId, IReadOnlyList<ArticleJob> jobs, AiModelChoice model, WritingSettings settings, CancellationToken pause, CancellationToken stop)
     {
         ArgumentNullException.ThrowIfNull(jobs);
-        ArgumentNullException.ThrowIfNull(model);
-        ArgumentNullException.ThrowIfNull(settings);
-        if (settings.CapUsd is not null && !model.HasPrice)
-        {
-            yield return new WritingEnded(WritingEnd.Halted, $"Chưa nhập giá token của {model.Name} nên không tính được mức trần bằng tiền. Vào Cài đặt → AI để nhập.");
-            yield break;
-        }
-
-        var events = Channel.CreateUnbounded<WritingEvent>();
-        var run = new WritingRun(repository, ai, clock, campaignId, jobs, model, settings, events.Writer, pause, stop);
-        // Chạy nền để giao diện không phải chờ cơ sở dữ liệu và AI.
-        var work = Task.Run(run.ExecuteAsync, CancellationToken.None);
-        // Không truyền token: bài đang dở phải được trả về trạng thái chờ trước khi kết thúc.
-        await foreach (var item in events.Reader.ReadAllAsync(CancellationToken.None))
-        {
-            yield return item;
-        }
-
-        await work;
+        return ArticleReviewService.RunAsync(model, settings, events => new WritingRun(repository, ai, clock, campaignId, jobs, model, settings, events, pause, stop).ExecuteAsync());
     }
 
     public Task<bool> IsBeingWrittenAsync(Guid campaignId, CancellationToken ct) => repository.HasLiveWriterAsync(campaignId, clock.GetUtcNow().UtcDateTime, ct);

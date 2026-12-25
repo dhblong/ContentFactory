@@ -27,7 +27,7 @@ public partial class MainWindow : Window
     protected override async void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (_closeAllowed || _dialogs is null || DataContext is not MainViewModel { Campaigns.Editor.Written.IsRunning: true } main)
+        if (_closeAllowed || _dialogs is null || DataContext is not MainViewModel main || main.Campaigns.Editor.Written is { IsRunning: false, HasUnsavedEdit: false })
         {
             return;
         }

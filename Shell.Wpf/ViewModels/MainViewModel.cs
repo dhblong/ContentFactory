@@ -258,9 +258,14 @@ public sealed partial class MainViewModel : ObservableObject
     {
         ArgumentNullException.ThrowIfNull(dialogs);
         var written = Campaigns.Editor.Written;
+        if (written.HasUnsavedEdit && !dialogs.Confirm("Bài viết đang sửa chưa được lưu. Bỏ phần đang sửa và đóng app?"))
+        {
+            return false;
+        }
+
         if (written.IsRunning)
         {
-            if (!dialogs.Confirm("Đang viết bài. Dừng lại và đóng app? Bài đang viết dở sẽ phải viết lại từ đầu."))
+            if (!dialogs.Confirm("AI đang viết hoặc chấm bài. Dừng lại và đóng app? Bài đang làm dở sẽ phải làm lại từ đầu."))
             {
                 return false;
             }

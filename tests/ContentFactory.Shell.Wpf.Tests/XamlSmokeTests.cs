@@ -80,6 +80,25 @@ public sealed class XamlSmokeTests
     });
 
     [Fact]
+    public void Review_shows_score_decision_and_editor() => WpfUiThread.Run(() =>
+    {
+        var bench = new ReviewBench();
+        PumpUntil(bench.OpenAsync("20 mẫu đèn ngủ đẹp cho phòng nhỏ", "Cách chọn đèn ngủ", "Đèn ngủ giá rẻ"));
+        PumpUntil(bench.ScoreAsync(ReviewBench.Wrong, ReviewBench.Good, ReviewBench.Good));
+        var view = new CampaignEditorView { DataContext = bench.Editor };
+        bench.Written.Selected = bench.Written.Items[0];
+        Render(view);
+        Assert.True(IsShown(view, "Kết quả chấm văn phong"));
+        Assert.True(IsShown(view, "Ghi chú trả lại"));
+        Assert.False(IsShown(view, "Sửa nội dung bài viết"));
+
+        bench.Written.EditCommand.Execute(null);
+        Render(view);
+        Assert.True(IsShown(view, "Sửa nội dung bài viết"));
+        Assert.False(IsShown(view, "Nội dung bài viết"));
+    });
+
+    [Fact]
     public void Written_tab_shows_list_and_article() => WpfUiThread.Run(() =>
     {
         var ai = new ContentFactory.ContentGeneration.Tests.ScriptedAi();
@@ -336,7 +355,7 @@ public sealed class XamlSmokeTests
         service.Seed("Bài bán hàng");
         service.AiModels.Add(new("Gemini", AiKind.Gemini, "k", "flash", "", true));
         service.Analysis = StyleGuide.Empty with { Address = "xưng mình, gọi bạn", Tone = "ấm áp, gần gũi" };
-        var vm = new WritingStylesViewModel(service, new FakeDialogService());
+        var vm = new WritingStylesViewModel(service, new FakeDialogService(), EditorVm.NoReview());
         vm.LoadCommand.ExecuteAsync(null).GetAwaiter().GetResult();
         var view = new WritingStylesView { DataContext = vm };
 
@@ -365,7 +384,7 @@ public sealed class XamlSmokeTests
             list,
             CrawlerVm.Create(new FakeCrawler(), new FakeCampaignService(), new FakeDialogService()),
             new KeywordsViewModel(new FakeKeywordService(), new FakeDialogService()),
-            new WritingStylesViewModel(new FakeWritingStyleService(), new FakeDialogService()),
+            new WritingStylesViewModel(new FakeWritingStyleService(), new FakeDialogService(), EditorVm.NoReview()),
             new DatabaseStartup(new ScriptedMigrator(Result.Success()), new FakeSettingsService()),
             () => new SettingsViewModel(new DatabaseSettingsViewModel(new FakeSettingsService()), new AiSettingsViewModel(new FakeAiSettingsService(), new FakeDialogService())));
         var toastService = new WpfToastService();

@@ -27,7 +27,7 @@ public sealed partial class CampaignEditorViewModel : ObservableObject
 
     public CampaignEditorViewModel(
         ICampaignService service, IDialogService dialogs, IKeywordService keywords, IArticlePlanningService planner, ArticlePromptComposer prompts,
-        IArticleWritingService writing, IMarkupConverter markup, IKeepAwake keepAwake)
+        IArticleWritingService writing, IArticleReviewService reviews, IMarkupConverter markup, IKeepAwake keepAwake)
     {
         this.service = service;
         this.dialogs = dialogs;
@@ -36,7 +36,7 @@ public sealed partial class CampaignEditorViewModel : ObservableObject
         this.writing = writing;
         PromptSource? Source() => CampaignId is { } id ? new PromptSource(id, CurrentInput(), [.. Topics]) : null;
         Prompts = new ArticlePromptsViewModel(prompts, dialogs, Source);
-        Written = new WrittenArticlesViewModel(writing, prompts, markup, keepAwake, dialogs, new WritingHost(Source, () => State, SaveUnsavedDetailsAsync, ChangeStateForWritingAsync));
+        Written = new WrittenArticlesViewModel(writing, reviews, prompts, markup, keepAwake, dialogs, new WritingHost(Source, () => State, SaveUnsavedDetailsAsync, ChangeStateForWritingAsync));
     }
 
     /// <summary>Khung "Chia thành bài viết".</summary>

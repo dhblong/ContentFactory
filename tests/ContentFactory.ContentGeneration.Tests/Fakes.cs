@@ -74,15 +74,17 @@ internal sealed class ScriptedAi : IAiTextClient, IEnabledAiModels
 
     public async Task<AiTextReply> GenerateAsync(AiModelChoice model, AiTextRequest request, CancellationToken ct)
     {
+        int number;
         lock (Calls)
         {
             Calls.Enqueue(request);
+            number = Calls.Count;
             MostAtOnce = Math.Max(MostAtOnce, ++_running);
         }
 
         try
         {
-            await Before(Calls.Count, ct);
+            await Before(number, ct);
             return Scripts.TryGetValue(request.User, out var script) && script.TryDequeue(out var reply) ? reply() : Good;
         }
         finally
@@ -92,6 +94,25 @@ internal sealed class ScriptedAi : IAiTextClient, IEnabledAiModels
                 _running--;
             }
         }
+    }
+}
+
+/// <summary>Trả lời lần lượt theo thứ tự gọi.</summary>
+internal sealed class QueueAi : IAiTextClient
+{
+    private readonly Queue<string> _replies = [];
+
+    public List<AiTextRequest> Calls { get; } = [];
+
+    public Func<int, Task> Before { get; set; } = _ => Task.CompletedTask;
+
+    public void Replies(params string[] replies) => Array.ForEach(replies, _replies.Enqueue);
+
+    public async Task<AiTextReply> GenerateAsync(AiModelChoice model, AiTextRequest request, CancellationToken ct)
+    {
+        Calls.Add(request);
+        await Before(Calls.Count);
+        return new AiTextReply(_replies.Dequeue(), AiTextStop.Complete, 100, 1000);
     }
 }
 
@@ -110,6 +131,26 @@ internal sealed class MemoryRepository : IWrittenArticleRepository
         public DateTime Until { get; set; }
 
         public List<WrittenArticle> Versions { get; } = [];
+
+        public int? CurrentNumber { get; set; }
+
+        public Dictionary<int, ArticleScore> Scores { get; } = [];
+
+        public (int Number, ReviewDecision Decision, string? Note)? Decided { get; set; }
+
+        public bool IsDecided => Decided is { } d && d.Number == CurrentNumber && d.Decision != ReviewDecision.Pending;
+
+        public ArticleRecord ToRecord()
+        {
+            var current = Versions.FirstOrDefault(v => v.Number == CurrentNumber);
+            return new ArticleRecord(Job, Status, Error, current)
+            {
+                Review = new ArticleReview(
+                    IsDecided ? Decided!.Value.Decision : ReviewDecision.Pending, IsDecided ? Decided!.Value.Note : null,
+                    current is null ? null : Scores.GetValueOrDefault(current.Number),
+                    current?.Source == ArticleSource.Revised || Versions.Any(v => v.Number > CurrentNumber && v.Source == ArticleSource.Revised)),
+            };
+        }
     }
 
     private readonly Dictionary<ArticleKey, Row> _rows = [];
@@ -121,7 +162,7 @@ internal sealed class MemoryRepository : IWrittenArticleRepository
     public bool FailOnComplete { get; set; }
 
     public Task<IReadOnlyList<ArticleRecord>> ListAsync(Guid campaignId, CancellationToken ct) => Locked<IReadOnlyList<ArticleRecord>>(() =>
-        [.. _rows.Values.OrderBy(r => r.Job.Position).Select(r => new ArticleRecord(r.Job, r.Status, r.Error, r.Versions.LastOrDefault()))]);
+        [.. _rows.Values.OrderBy(r => r.Job.Position).Select(r => r.ToRecord())]);
 
     public Task<WritingSpend> GetSpendAsync(Guid campaignId, CancellationToken ct) => Locked(() => Spend);
 
@@ -174,9 +215,56 @@ internal sealed class MemoryRepository : IWrittenArticleRepository
 
         var saved = article with { Number = row.Versions.Count + 1 };
         row.Versions.Add(saved);
-        (row.Status, row.Owner) = (ArticleStatus.Done, null);
+        (row.Status, row.Owner, row.CurrentNumber) = (ArticleStatus.Done, null, saved.Number);
         return saved;
     });
+
+    public ReviewSettings Review { get; private set; } = ReviewSettings.Default;
+
+    public Task<WrittenArticle?> AddVersionAsync(
+        Guid campaignId, ArticleKey key, int expected, WrittenArticle article, string prompt, ArticleScore? score, bool makeCurrent, bool onlyUndecided, CancellationToken ct) => Locked(() =>
+    {
+        if (!_rows.TryGetValue(key, out var row) || row.CurrentNumber != expected || row.Status == ArticleStatus.Writing || (onlyUndecided && row.IsDecided))
+        {
+            return null;
+        }
+
+        var saved = article with { Number = row.Versions.Count + 1 };
+        row.Versions.Add(saved);
+        if (score is not null)
+        {
+            row.Scores[saved.Number] = score;
+        }
+
+        row.CurrentNumber = makeCurrent ? saved.Number : expected;
+        return saved;
+    });
+
+    public Task<bool> SaveScoreAsync(Guid campaignId, ArticleKey key, int number, ArticleScore score, CancellationToken ct) => Locked(() =>
+    {
+        if (!_rows.TryGetValue(key, out var row))
+        {
+            return false;
+        }
+
+        row.Scores[number] = score;
+        return true;
+    });
+
+    public Task<bool> DecideAsync(Guid campaignId, ArticleKey key, int number, ReviewDecision decision, string? note, CancellationToken ct) => Locked(() =>
+    {
+        if (!_rows.TryGetValue(key, out var row) || row.CurrentNumber != number)
+        {
+            return false;
+        }
+
+        row.Decided = (number, decision, note);
+        return true;
+    });
+
+    public Task<ReviewSettings> GetReviewSettingsAsync(Guid campaignId, CancellationToken ct) => Locked(() => Review);
+
+    public Task SaveReviewSettingsAsync(Guid campaignId, ReviewSettings settings, CancellationToken ct) => Locked(() => Review = settings);
 
     public Task AddUsageAsync(Guid campaignId, string aiName, string model, long inputTokens, long outputTokens, bool estimated, decimal? usd, DateTime now, CancellationToken ct) =>
         Locked(() => Spend = Spend.Add(inputTokens + outputTokens, usd));

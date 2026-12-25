@@ -291,7 +291,7 @@ public sealed class WrittenArticlesViewModelTests
         await OpenAsync(CampaignState.Ready, 2);
         await Written.WriteAllCommand.ExecuteAsync(null);
         var main = new MainViewModel(
-            _list, CrawlerVm.Create(new FakeCrawler(), _campaigns, _dialogs), new KeywordsViewModel(new FakeKeywordService(), _dialogs), new WritingStylesViewModel(new FakeWritingStyleService(), _dialogs),
+            _list, CrawlerVm.Create(new FakeCrawler(), _campaigns, _dialogs), new KeywordsViewModel(new FakeKeywordService(), _dialogs), new WritingStylesViewModel(new FakeWritingStyleService(), _dialogs, EditorVm.NoReview()),
             new DatabaseStartup(new ScriptedMigrator(Result.Success()), new FakeSettingsService()), () => throw new InvalidOperationException());
 
         _dialogs.ConfirmAnswer = false;
@@ -321,6 +321,8 @@ public sealed class WrittenArticlesViewModelTests
         try
         {
             _dialogs.FolderToPick = folder;
+            Assert.False(Written.ExportMarkdownCommand.CanExecute(null));
+            Written.ExportOnlyApproved = false;
             await Written.ExportMarkdownCommand.ExecuteAsync(null);
             await Written.ExportHtmlCommand.ExecuteAsync(null);
             Assert.Equal(["001 Bài 1.html", "001 Bài 1.md", "002 Bài 2.html", "002 Bài 2.md"], Directory.GetFiles(folder).Select(Path.GetFileName).Order());

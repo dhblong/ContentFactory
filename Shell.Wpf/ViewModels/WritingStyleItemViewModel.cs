@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ContentFactory.Ai;
 using ContentFactory.BuildingBlocks.Results;
+using ContentFactory.ContentGeneration.Application;
 using ContentFactory.Shell.Wpf.Services;
 using ContentFactory.WritingStyles.Application;
 
@@ -15,6 +16,7 @@ public sealed partial class WritingStyleItemViewModel : ObservableObject
 
     private readonly IWritingStyleService _service;
     private readonly IDialogService _dialogs;
+    private readonly IArticleReviewService _reviews;
     private readonly Func<AiModelChoice?> _model;
     private readonly Action _renamed;
     private CancellationTokenSource? _reading;
@@ -23,10 +25,11 @@ public sealed partial class WritingStyleItemViewModel : ObservableObject
     private string? _source;
     private bool _loaded;
 
-    public WritingStyleItemViewModel(IWritingStyleService service, IDialogService dialogs, WritingStyleDto style, Func<AiModelChoice?> model, Action renamed)
+    public WritingStyleItemViewModel(IWritingStyleService service, IDialogService dialogs, IArticleReviewService reviews, WritingStyleDto style, Func<AiModelChoice?> model, Action renamed)
     {
         _service = service;
         _dialogs = dialogs;
+        _reviews = reviews;
         _model = model;
         _renamed = renamed;
         Id = style.Id;
@@ -293,6 +296,7 @@ public sealed partial class WritingStyleItemViewModel : ObservableObject
         SampleCount = Samples.Count;
         OnPropertyChanged(nameof(SampleWarning));
         AnalyzeCommand.NotifyCanExecuteChanged();
+        ScoreSamplesCommand.NotifyCanExecuteChanged();
     }
 
     // ---- Quy tắc văn phong
@@ -304,7 +308,7 @@ public sealed partial class WritingStyleItemViewModel : ObservableObject
     public bool IsGuideDirty => Fields.Any(f => f.IsDirty);
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(AnalyzeCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AnalyzeCommand), nameof(ScoreSamplesCommand))]
     public partial bool IsAnalyzing { get; private set; }
 
     [ObservableProperty]
@@ -380,6 +384,73 @@ public sealed partial class WritingStyleItemViewModel : ObservableObject
             + " Xem lại rồi bấm Lưu quy tắc.";
     }
 
+    private StyleGuide Guide()
+    {
+        var v = Fields.Select(f => f.Value).ToArray();
+        return new StyleGuide(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8]);
+    }
+
+    private bool CanScoreSamples() => CanAnalyze() && StyleReviewText.ToGuide(Guide()) is not null;
+
+    /// <summary>Chấm chính các bài mẫu: điểm thấp nghĩa là quy tắc chưa tả đúng giọng của chúng.</summary>
+    [RelayCommand(CanExecute = nameof(CanScoreSamples))]
+    private async Task ScoreSamplesAsync()
+    {
+        if (_model() is not { } model || StyleReviewText.ToGuide(Guide()) is not { } guide)
+        {
+            return;
+        }
+
+        using var cancel = new CancellationTokenSource();
+        _analyzing = cancel;
+        IsAnalyzing = true;
+        Notice = null;
+        SelectedTab = 0;
+        var points = new List<int>();
+        try
+        {
+            foreach (var sample in Samples.Where(s => s.Included).ToList())
+            {
+                sample.ScoreText = "Đang chấm…";
+                try
+                {
+                    var score = await _reviews.JudgeSampleAsync(sample.Content, guide, model, cancel.Token);
+                    sample.ScoreText = StyleReviewText.Short(score);
+                    points.Add(score.Points);
+                }
+                catch (AiException ex)
+                {
+                    sample.ScoreText = $"Chưa chấm được: {ex.Message}";
+                }
+            }
+
+            if (points.Count > 0)
+            {
+                var lowest = points.Min();
+                Notice = $"Đã chấm {points.Count} bài mẫu, thấp nhất {lowest} điểm. "
+                    + (lowest < ReviewSettings.DefaultThreshold ? "Bài mẫu mà điểm thấp thì nên sửa quy tắc, hoặc hạ ngưỡng khi chấm bài." : "Quy tắc tả đúng các bài này.");
+            }
+        }
+        catch (OperationCanceledException) when (cancel.IsCancellationRequested)
+        {
+            foreach (var sample in Samples.Where(s => s.ScoreText == "Đang chấm…"))
+            {
+                sample.ScoreText = null;
+            }
+
+            Notice = "Đã hủy chấm.";
+        }
+        catch (Exception ex)
+        {
+            _dialogs.ShowError(ex.Message);
+        }
+        finally
+        {
+            _analyzing = null;
+            IsAnalyzing = false;
+        }
+    }
+
     [RelayCommand]
     private void CancelAnalyze() => _analyzing?.Cancel();
 
@@ -407,7 +478,7 @@ public sealed partial class WritingStyleItemViewModel : ObservableObject
         var v = Fields.Select(f => f.Value).ToArray();
         try
         {
-            var saved = await _service.SaveGuideAsync(Id, new StyleGuide(v[0], v[1], v[2], v[3], v[4], v[5], v[6], v[7], v[8]), CancellationToken.None);
+            var saved = await _service.SaveGuideAsync(Id, Guide(), CancellationToken.None);
             if (saved.IsFailure)
             {
                 _dialogs.ShowError(saved.Error.Message);
@@ -458,6 +529,7 @@ public sealed partial class WritingStyleItemViewModel : ObservableObject
         OnPropertyChanged(nameof(HasProposals));
         OnPropertyChanged(nameof(IsGuideDirty));
         SaveGuideCommand.NotifyCanExecuteChanged();
+        ScoreSamplesCommand.NotifyCanExecuteChanged();
     }
 }
 
@@ -474,6 +546,10 @@ public sealed partial class SampleItemViewModel(SampleDto sample, Func<Guid, boo
     public string? Source { get; } = sample.Source;
 
     public string WordsText { get; } = string.Create(KeywordRowViewModel.Vietnamese, $"{sample.WordCount:N0} từ");
+
+    /// <summary>Kết quả chấm thử, không lưu lại.</summary>
+    [ObservableProperty]
+    public partial string? ScoreText { get; set; }
 
     [ObservableProperty]
     public partial bool Included { get; set; } = sample.Included;

@@ -16,9 +16,11 @@ internal static class EditorVm
 {
     public static CampaignEditorViewModel Create(
         ICampaignService service, IDialogService dialogs, FakeKeywordService? keywords = null, FakeArticlePlanner? planner = null, FakePromptBuilder? prompts = null, FakeWritingStyleService? styles = null,
-        IArticleWritingService? writing = null, FakeKeepAwake? keepAwake = null) =>
-        new(service, dialogs, keywords ?? new(), planner ?? new(), new ArticlePromptComposer(prompts ?? new(), styles ?? new()), writing ?? NoWriting(),
+        IArticleWritingService? writing = null, FakeKeepAwake? keepAwake = null, IArticleReviewService? reviews = null) =>
+        new(service, dialogs, keywords ?? new(), planner ?? new(), new ArticlePromptComposer(prompts ?? new(), styles ?? new()), writing ?? NoWriting(), reviews ?? NoReview(),
             new ServiceCollection().AddMarkup().BuildServiceProvider().GetRequiredService<IMarkupConverter>(), keepAwake ?? new());
+
+    public static IArticleReviewService NoReview(IAiTextClient? ai = null) => new ArticleReviewService(new MemoryRepository(), ai ?? new QueueAi(), new JumpingClock());
 
     /// <summary>Chưa có bài nào được viết.</summary>
     public static IArticleWritingService NoWriting()

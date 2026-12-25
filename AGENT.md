@@ -45,7 +45,7 @@ Các module không tham chiếu lẫn nhau; `tests/ContentFactory.ArchitectureTe
 | Bài viết mẫu, văn phong | Xong | `2026-12-25-writing-styles-design.md` |
 | Đợt 1: nhóm từ khóa → danh sách bài → prompt | Xong | `2026-12-25-article-plan-design.md` |
 | Đợt 2: AI viết bài hàng loạt | Xong, chưa thử với AI thật | `2026-12-25-mass-writing-design.md` |
-| Đợt 3: AI chấm văn phong, người dùng duyệt | Chờ duyệt thiết kế | `2026-12-25-article-review-design.md` |
+| Đợt 3: AI chấm văn phong, người dùng duyệt | Xong, chưa thử với AI thật | `2026-12-25-article-review-design.md` |
 
 Test MariaDB chỉ chạy khi có biến môi trường `CF_TEST_MARIADB`.
 

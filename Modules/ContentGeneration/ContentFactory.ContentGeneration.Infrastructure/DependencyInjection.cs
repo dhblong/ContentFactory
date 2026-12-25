@@ -12,6 +12,7 @@ public static class DependencyInjection
         services.AddSingleton(new MigrationScriptSource(typeof(DependencyInjection).Assembly));
         services.AddSingleton<IWrittenArticleRepository, DapperWrittenArticleRepository>();
         services.AddSingleton<IArticleWritingService, ArticleWritingService>();
+        services.AddSingleton<IArticleReviewService, ArticleReviewService>();
         return services;
     }
 }

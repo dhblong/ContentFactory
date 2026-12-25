@@ -25,12 +25,20 @@ public sealed record WrittenArticle(
     int Number, string? Title, string? Meta, string Body, string PromptHash, string AiName, string Model,
     long InputTokens, long OutputTokens, bool TokensEstimated, decimal? InputPrice, decimal? OutputPrice, int Attempts, DateTime CreatedAt)
 {
+    public ArticleSource Source { get; init; }
+
     public string Markdown => new Domain.ArticleText(Title, Meta, Body).ToMarkdown();
+
+    /// <summary>Số dấu [CẦN KIỂM TRA] còn trong bài.</summary>
+    public int ToVerify => Domain.ArticleChecks.CountToVerify(new Domain.ArticleText(Title, Meta, Body));
 
     public int Words => Domain.ArticleText.CountWords(Body);
 }
 
-public sealed record ArticleRecord(ArticleJob Job, ArticleStatus Status, string? Error, WrittenArticle? Current);
+public sealed record ArticleRecord(ArticleJob Job, ArticleStatus Status, string? Error, WrittenArticle? Current)
+{
+    public ArticleReview Review { get; init; } = ArticleReview.None;
+}
 
 /// <summary>Đã dùng của cả chiến dịch, gồm lần gọi lỗi có báo token. <see cref="UnpricedTokens"/>: phần viết khi chưa nhập giá.</summary>
 public sealed record WritingSpend(long Tokens, decimal Usd, long UnpricedTokens)
@@ -49,7 +57,10 @@ public sealed record WritingSettings(string? AiName, int Parallel, decimal? CapU
     public static readonly WritingSettings Default = new(null, DefaultParallel, null, null);
 }
 
-public sealed record WritingState(IReadOnlyList<ArticleRecord> Articles, WritingSpend Spend, WritingSettings Settings);
+public sealed record WritingState(IReadOnlyList<ArticleRecord> Articles, WritingSpend Spend, WritingSettings Settings)
+{
+    public ReviewSettings Review { get; init; } = ReviewSettings.Default;
+}
 
 /// <summary><see cref="Usd"/> null khi AI chưa có giá.</summary>
 public sealed record WritingEstimate(long Tokens, decimal? Usd);
@@ -72,6 +83,12 @@ public abstract record WritingEvent;
 public sealed record ArticleChanged(ArticleRecord Article, WritingSpend Spend) : WritingEvent;
 
 public sealed record WritingEnded(WritingEnd End, string? Message) : WritingEvent;
+
+/// <summary>Chữ mở đầu của các lưu ý mà nơi khác cần nhận ra.</summary>
+public static class ArticleNotes
+{
+    public const string Duplicate = "Trùng nhiều với bài";
+}
 
 public interface IArticleWritingService
 {
@@ -125,6 +142,23 @@ public interface IWrittenArticleRepository
 
     /// <returns>Bản vừa lưu với số thứ tự, hoặc null khi bài đã bị xóa trong lúc viết.</returns>
     Task<WrittenArticle?> CompleteAsync(Guid campaignId, ArticleKey key, Guid owner, WrittenArticle article, string prompt, CancellationToken ct);
+
+    /// <summary>Thêm phiên bản không qua hàng đợi viết: bản AI sửa hoặc bản người dùng sửa.</summary>
+    /// <param name="expected">Bản đã đọc; bản đang dùng khác số này thì không lưu.</param>
+    /// <param name="onlyUndecided">Không lưu khi người dùng đã duyệt hoặc trả lại bản đang dùng.</param>
+    /// <returns>Null khi bài đã đổi, đã xóa hoặc đang được viết.</returns>
+    Task<WrittenArticle?> AddVersionAsync(
+        Guid campaignId, ArticleKey key, int expected, WrittenArticle article, string prompt, ArticleScore? score, bool makeCurrent, bool onlyUndecided, CancellationToken ct);
+
+    /// <returns>False khi phiên bản không còn.</returns>
+    Task<bool> SaveScoreAsync(Guid campaignId, ArticleKey key, int number, ArticleScore score, CancellationToken ct);
+
+    /// <returns>False khi <paramref name="number"/> không còn là bản đang dùng.</returns>
+    Task<bool> DecideAsync(Guid campaignId, ArticleKey key, int number, ReviewDecision decision, string? note, CancellationToken ct);
+
+    Task<ReviewSettings> GetReviewSettingsAsync(Guid campaignId, CancellationToken ct);
+
+    Task SaveReviewSettingsAsync(Guid campaignId, ReviewSettings settings, CancellationToken ct);
 
     Task AddUsageAsync(Guid campaignId, string aiName, string model, long inputTokens, long outputTokens, bool estimated, decimal? usd, DateTime now, CancellationToken ct);
 

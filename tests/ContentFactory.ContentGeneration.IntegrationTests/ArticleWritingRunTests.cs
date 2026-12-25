@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 namespace ContentFactory.ContentGeneration.IntegrationTests;
 
 /// <summary>Cả lần chạy trên MariaDB thật, chỉ AI là giả.</summary>
+[Collection("MariaDb")]
 public sealed class ArticleWritingRunTests(MariaDbFixture fixture) : IClassFixture<MariaDbFixture>
 {
     private static readonly AiModelChoice Model = new("AI", AiKind.OpenAI, "k", "m", "", true, 1, 2);
@@ -33,7 +34,8 @@ public sealed class ArticleWritingRunTests(MariaDbFixture fixture) : IClassFixtu
         Assert.Equal(WritingEnd.Paused, (await RunAsync(service, jobs, stop.Token)).End);
         var state = await service.GetAsync(_campaign, _ct);
         var done = state.Articles.Count(a => a.Status == ArticleStatus.Done);
-        Assert.InRange(done, 10, 24);
+        // 10 luồng cùng chạy: vài lần gọi sau lần 25 có thể đã qua trước khi lệnh dừng tới.
+        Assert.InRange(done, 10, 34);
         Assert.Equal(60 - done, state.Articles.Count(a => a.Status == ArticleStatus.Waiting));
         Assert.Equal(done * 1100, state.Spend.Tokens);
 

@@ -439,7 +439,35 @@
             </TabItem>
             <TabItem Header="Bài đã viết" IsEnabled="{Binding HasCampaign}">
                 <DockPanel Margin="28,20,28,24" DataContext="{Binding Written}">
-                    <Border DockPanel.Dock="Top" Style="{StaticResource Card}">
+                    <Grid DockPanel.Dock="Top">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Border Grid.Column="2" Style="{StaticResource Card}">
+                        <StackPanel>
+                            <WrapPanel IsEnabled="{Binding IsIdle}">
+                                <StackPanel Margin="0,0,12,8">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Margin="0,0,0,4" Text="AI chấm văn phong" />
+                                    <ComboBox Width="220" ItemsSource="{Binding AiModels}" SelectedItem="{Binding SelectedReviewModel}" DisplayMemberPath="Label" AutomationProperties.Name="AI chấm văn phong" />
+                                </StackPanel>
+                                <StackPanel Margin="0,0,0,8">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Margin="0,0,0,4" Text="Sửa bài dưới (điểm)" />
+                                    <TextBox Width="130" HorizontalAlignment="Left" MaxLength="3" Text="{Binding ThresholdText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Ngưỡng điểm"
+                                             ToolTip="Bài dưới điểm này được AI sửa một lần rồi chấm lại. Đặt 0 nếu không muốn AI tự sửa." />
+                                </StackPanel>
+                            </WrapPanel>
+                            <CheckBox Margin="0,0,0,8" Content="Chấm ngay sau khi viết" IsChecked="{Binding ReviewAfterWriting}" IsEnabled="{Binding IsIdle}" />
+                            <WrapPanel>
+                                <Button Style="{StaticResource BtnSuccess}" Margin="0,0,8,4" Content="{Binding ReviewButtonText}" Command="{Binding ReviewCommand}" />
+                                <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,4" Content="{Binding ReworkText}" Command="{Binding ReworkCommand}" ToolTip="AI viết bài viết lại theo ghi chú của anh" />
+                                <Button Style="{StaticResource ToolbarButton}" Margin="0,0,0,4" Content="{Binding BulkApproveText}" Command="{Binding BulkApproveCommand}" ToolTip="Chỉ gồm bài không có cảnh báo nào" />
+                            </WrapPanel>
+                            <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding ReviewSummary}" />
+                        </StackPanel>
+                    </Border>
+                    <Border Style="{StaticResource Card}">
                         <StackPanel>
                             <DockPanel Margin="0,0,0,8" Visibility="{Binding HasAiModels, Converter={StaticResource InverseBoolToVisibility}}">
                                 <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="8,0,0,0" Content="Mở Cài đặt"
@@ -488,6 +516,7 @@
                                        Visibility="{Binding Notice, Converter={StaticResource NullToCollapsed}}" />
                         </StackPanel>
                     </Border>
+                    </Grid>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="2*" />
@@ -496,12 +525,13 @@
                         </Grid.ColumnDefinitions>
                         <DockPanel>
                             <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
-                                <ComboBox Width="150" Margin="0,0,8,4" ItemsSource="{Binding FilterOptions}" SelectedValuePath="Key" DisplayMemberPath="Value" SelectedValue="{Binding Filter}"
+                                <ComboBox Width="230" Margin="0,0,8,4" ItemsSource="{Binding FilterOptions}" SelectedValuePath="Key" DisplayMemberPath="Value" SelectedValue="{Binding Filter}"
                                           AutomationProperties.Name="Lọc bài đã viết" />
-                                <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,4" Content="Xuất .md…" Command="{Binding ExportMarkdownCommand}" ToolTip="Xuất mọi bài đã có nội dung" />
-                                <Button Style="{StaticResource ToolbarButton}" Margin="0,0,0,4" Content="Xuất .html…" Command="{Binding ExportHtmlCommand}" ToolTip="Xuất mọi bài đã có nội dung" />
+                                <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,4" Content="Xuất .md…" Command="{Binding ExportMarkdownCommand}" />
+                                <Button Style="{StaticResource ToolbarButton}" Margin="0,0,0,4" Content="Xuất .html…" Command="{Binding ExportHtmlCommand}" />
+                                <CheckBox Margin="8,0,0,4" MinWidth="0" VerticalAlignment="Center" Content="Chỉ bài đã duyệt" IsChecked="{Binding ExportOnlyApproved}" />
                             </WrapPanel>
-                            <ListBox ItemsSource="{Binding VisibleItems}" SelectedItem="{Binding Selected}" HorizontalContentAlignment="Stretch"
+                            <ListBox IsEnabled="{Binding IsNotEditing}" ItemsSource="{Binding VisibleItems}" SelectedItem="{Binding Selected}" HorizontalContentAlignment="Stretch"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Danh sách bài đã viết">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate DataType="{x:Type vm:WrittenItemViewModel}">
@@ -512,6 +542,8 @@
                                             <StackPanel>
                                                 <TextBlock Text="{Binding Label}" FontWeight="SemiBold" TextWrapping="Wrap" />
                                                 <TextBlock Style="{StaticResource HintText}" Margin="0,2,0,0" Text="{Binding StatusText}" />
+                                                <TextBlock Margin="0,2,0,0" FontSize="12" FontWeight="Medium" TextWrapping="Wrap" Text="{Binding DecisionText}"
+                                                           Visibility="{Binding DecisionText, Converter={StaticResource NullToCollapsed}}" />
                                                 <TextBlock Margin="0,2,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource WarningTextBrush}" Text="{Binding WarningText}"
                                                            Visibility="{Binding WarningText, Converter={StaticResource NullToCollapsed}}" />
                                             </StackPanel>
@@ -520,21 +552,52 @@
                                 </ListBox.ItemTemplate>
                             </ListBox>
                         </DockPanel>
-                        <DockPanel Grid.Column="2" Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
+                        <DockPanel Grid.Column="2" Visibility="{Binding IsEditing, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource FieldLabel}" Margin="0,0,0,4" Text="Tiêu đề" />
+                            <TextBox DockPanel.Dock="Top" Text="{Binding EditTitle, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Tiêu đề bài viết" />
+                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource FieldLabel}" Margin="0,8,0,4" Text="Meta description" />
+                            <TextBox DockPanel.Dock="Top" TextWrapping="Wrap" Text="{Binding EditMeta, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Meta description" />
+                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource FieldLabel}" Margin="0,8,0,4" Text="Nội dung (Markdown)" />
+                            <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                                <Button Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Content="Lưu bản sửa" Command="{Binding SaveEditCommand}" />
+                                <Button Style="{StaticResource ToolbarButton}" Content="Hủy sửa" Command="{Binding CancelEditCommand}" />
+                            </WrapPanel>
+                            <TextBox Text="{Binding EditBody, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"
+                                     AutomationProperties.Name="Sửa nội dung bài viết" />
+                        </DockPanel>
+                        <Grid Grid.Column="2" Visibility="{Binding IsNotEditing, Converter={StaticResource BoolToVisibility}}">
+                        <DockPanel Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
                             <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
-                                <ComboBox Width="170" Margin="0,0,8,4" ItemsSource="{Binding Versions}" SelectedItem="{Binding SelectedVersion}" DisplayMemberPath="Name" AutomationProperties.Name="Phiên bản của bài"
+                                <ComboBox Width="250" Margin="0,0,8,4" ItemsSource="{Binding Versions}" SelectedItem="{Binding SelectedVersion}" DisplayMemberPath="Name" AutomationProperties.Name="Phiên bản của bài"
                                           Visibility="{Binding HasManyVersions, Converter={StaticResource BoolToVisibility}}" />
                                 <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,4" Content="Chép Markdown" Command="{Binding CopyMarkdownCommand}" />
                                 <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,4" Content="Chép HTML" Command="{Binding CopyHtmlCommand}" />
                                 <Button Style="{StaticResource ToolbarButton}" Margin="0,0,0,4" Content="Viết bài này" Command="{Binding RewriteCommand}" ToolTip="Viết hoặc viết lại riêng bài đang chọn. Bản cũ vẫn được giữ." />
+                                <Button Style="{StaticResource ToolbarButton}" Margin="8,0,0,4" Content="Chấm bài này" Command="{Binding RejudgeCommand}" ToolTip="Chấm hoặc chấm lại riêng bài đang chọn" />
                             </WrapPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                                <Button DockPanel.Dock="Left" Style="{StaticResource BtnSuccess}" Margin="0,0,8,0" Content="Duyệt" Command="{Binding ApproveCommand}" />
+                                <Button DockPanel.Dock="Left" Style="{StaticResource ToolbarButton}" Margin="0,0,8,0" Content="Sửa" Command="{Binding EditCommand}" />
+                                <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="6,0,0,0" Content="Trả lại" Command="{Binding ReturnCommand}" />
+                                <Grid>
+                                    <TextBox Text="{Binding ReturnNote, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Ghi chú trả lại" />
+                                    <TextBlock Text="Ghi chú để trả lại, ví dụ: thêm phần bảo quản" IsHitTestVisible="False" Margin="12,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               Foreground="{DynamicResource TextControlPlaceholderForeground}" Visibility="{Binding ReturnNote.Length, Converter={StaticResource ZeroToVisible}}" />
+                                </Grid>
+                            </DockPanel>
                             <TextBlock DockPanel.Dock="Top" Style="{StaticResource HintText}" Margin="0,0,0,6" Text="{Binding ReadingInfo}"
                                        Visibility="{Binding ReadingInfo, Converter={StaticResource NullToCollapsed}}" />
+                            <ScrollViewer DockPanel.Dock="Top" MaxHeight="150" Margin="0,0,0,6" VerticalScrollBarVisibility="Auto"
+                                          Visibility="{Binding IsReadingCurrent, Converter={StaticResource BoolToVisibility}}">
+                                <TextBlock TextWrapping="Wrap" Text="{Binding Selected.ReviewDetails}" AutomationProperties.Name="Kết quả chấm văn phong"
+                                           Visibility="{Binding Selected.ReviewDetails, Converter={StaticResource NullToCollapsed}, FallbackValue=Collapsed}" />
+                            </ScrollViewer>
                             <TextBlock DockPanel.Dock="Top" Style="{StaticResource HintText}" Text="Bài này chưa có nội dung."
                                        Visibility="{Binding ReadingText, Converter={StaticResource NullToVisible}}" />
                             <TextBox Text="{Binding ReadingText, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"
                                      AutomationProperties.Name="Nội dung bài viết" Visibility="{Binding ReadingText, Converter={StaticResource NullToCollapsed}}" />
                         </DockPanel>
+                        </Grid>
                     </Grid>
                 </DockPanel>
             </TabItem>
