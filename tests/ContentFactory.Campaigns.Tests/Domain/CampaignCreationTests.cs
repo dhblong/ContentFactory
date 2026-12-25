@@ -119,7 +119,7 @@ public sealed class CampaignCreationTests
             .Select(f => (ContentFactory.BuildingBlocks.Results.Error)f.GetValue(null)!)
             .ToList();
 
-        Assert.Equal(14, errors.Count);
+        Assert.Equal(20, errors.Count);
         Assert.All(errors, e =>
         {
             Assert.StartsWith("Campaign.", e.Code);

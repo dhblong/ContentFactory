@@ -51,7 +51,7 @@ internal sealed class FakeCampaignService : ICampaignService
         Run(nameof(CreateAsync), () => _store[Guid.Empty] = New(input), moveFromEmpty: true);
 
     public Task<Result<CampaignDto>> UpdateDetailsAsync(Guid id, int expectedVersion, CampaignDetailsInput input, CancellationToken ct) =>
-        Run(nameof(UpdateDetailsAsync), () => Bump(id, expectedVersion, c => c with { Name = input.Name, Goal = input.Goal, ContentType = input.ContentType, Language = input.Language, Tone = input.Tone, VariantsPerTopic = input.VariantsPerTopic }));
+        Run(nameof(UpdateDetailsAsync), () => Bump(id, expectedVersion, c => c with { Name = input.Name, Goal = input.Goal, ContentType = input.ContentType, Language = input.Language, Tone = input.Tone, VariantsPerTopic = input.VariantsPerTopic, WritingStyleId = input.WritingStyleId }));
 
     public async Task<Result<TopicImportResult>> AddTopicsAsync(Guid id, int expectedVersion, string text, CancellationToken ct)
     {
@@ -65,6 +65,20 @@ internal sealed class FakeCampaignService : ICampaignService
             ? Result.Success(new TopicImportResult(result.Value, lines.Length, 2, 1))
             : Result.Failure<TopicImportResult>(result.Error);
     }
+
+    public List<UsedKeyword> UsedKeywords { get; } = [];
+
+    public Task<IReadOnlyList<UsedKeyword>> ListUsedKeywordsAsync(Guid exceptCampaignId, CancellationToken ct) => Task.FromResult<IReadOnlyList<UsedKeyword>>([.. UsedKeywords]);
+
+    public Task<Result<CampaignDto>> SaveArticlesAsync(Guid id, int expectedVersion, IReadOnlyList<ArticleInput> articles, CancellationToken ct) =>
+        Run(nameof(SaveArticlesAsync), () => Bump(id, expectedVersion, c => c with
+        {
+            Topics =
+            [
+                .. c.Topics.Select(t => articles.FirstOrDefault(a => a.TopicId == t.Id) is { } a ? t with { Text = a.Title, Plan = a.Plan } : t),
+                .. articles.Where(a => a.TopicId is null).Select((a, i) => new TopicDto(Guid.NewGuid(), a.Title, c.Topics.Count + i, a.Plan)),
+            ],
+        }));
 
     public Task<Result<CampaignDto>> RemoveTopicAsync(Guid id, int expectedVersion, Guid topicId, CancellationToken ct) =>
         Run(nameof(RemoveTopicAsync), () => Bump(id, expectedVersion, c => c with { Topics = [.. c.Topics.Where(t => t.Id != topicId)] }));
@@ -80,6 +94,9 @@ internal sealed class FakeCampaignService : ICampaignService
                 CampaignAction.MarkReady => CampaignState.Ready,
                 CampaignAction.BackToDraft => CampaignState.Draft,
                 CampaignAction.Cancel => CampaignState.Cancelled,
+                CampaignAction.Start or CampaignAction.Resume => CampaignState.Running,
+                CampaignAction.Pause => CampaignState.Paused,
+                CampaignAction.Complete => CampaignState.Completed,
                 _ => c.State,
             };
             return c with { State = state, CanDelete = state is CampaignState.Draft or CampaignState.Cancelled };
@@ -150,7 +167,7 @@ internal sealed class FakeCampaignService : ICampaignService
     private CampaignDto New(CampaignDetailsInput input)
     {
         _now = _now.AddMinutes(1);
-        return new CampaignDto(Guid.NewGuid(), input.Name, input.Goal, input.ContentType, input.Language, input.Tone, input.VariantsPerTopic, CampaignState.Draft, [], _now, _now, 0, true);
+        return new CampaignDto(Guid.NewGuid(), input.Name, input.Goal, input.ContentType, input.Language, input.Tone, input.VariantsPerTopic, CampaignState.Draft, [], _now, _now, 0, true, input.WritingStyleId);
     }
 
     private sealed class ConflictSignal : Exception;

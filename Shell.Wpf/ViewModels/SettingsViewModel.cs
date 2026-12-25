@@ -17,4 +17,27 @@ public sealed partial class SettingsViewModel(DatabaseSettingsViewModel database
 
     [ObservableProperty]
     public partial int SelectedTab { get; set; }
+
+    /// <summary>App đang bị khóa vì chưa có cơ sở dữ liệu: chỉ mở được tab Cơ sở dữ liệu.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CanOpenOtherTabs))]
+    public partial bool IsDatabaseOnly { get; set; }
+
+    public bool CanOpenOtherTabs => !IsDatabaseOnly;
+
+    partial void OnIsDatabaseOnlyChanged(bool value)
+    {
+        if (value)
+        {
+            SelectedTab = DatabaseTab;
+        }
+    }
+
+    partial void OnSelectedTabChanged(int value)
+    {
+        if (IsDatabaseOnly && value != DatabaseTab)
+        {
+            SelectedTab = DatabaseTab;
+        }
+    }
 }

@@ -66,19 +66,19 @@ public sealed class SeoRulesTests
         var checks = SeoRules.Evaluate(Perfect(), Keyword, false);
 
         Assert.Equal(SeoRules.All.Select(r => r.Code), checks.Select(c => c.Code));
-        Assert.All(checks, c => Assert.True(c.Result == RuleResult.Pass, $"{c.Code}: {c.Detail}"));
+        Assert.All(checks.Where(c => c.Code != "KW_LSI_COVERAGE"), c => Assert.True(c.Result == RuleResult.Pass, $"{c.Code}: {c.Detail}"));
+        Assert.Equal(RuleResult.NotApplicable, checks.Single(c => c.Code == "KW_LSI_COVERAGE").Result);
         Assert.Equal(100, SeoRules.Score(checks));
     }
 
     [Fact]
     public void Rule_set_matches_the_spec()
     {
-        Assert.Equal(1, SeoRules.Version);
-        Assert.Equal(20, SeoRules.All.Count);
-        Assert.Equal(8, SeoRules.All.Count(r => r.Group == RuleGroup.Keyword));
+        Assert.Equal(21, SeoRules.All.Count);
+        Assert.Equal(9, SeoRules.All.Count(r => r.Group == RuleGroup.Keyword));
         Assert.Equal(10, SeoRules.All.Count(r => r.Group == RuleGroup.Basic));
         Assert.Equal(2, SeoRules.All.Count(r => r.Group == RuleGroup.Readability));
-        Assert.Equal(87, SeoRules.All.Sum(r => r.Weight));
+        Assert.Equal(91, SeoRules.All.Sum(r => r.Weight));
     }
 
     [Fact]
@@ -240,5 +240,47 @@ public sealed class SeoRulesTests
     public void Every_check_has_a_vietnamese_detail()
     {
         Assert.All(SeoRules.Evaluate(Perfect(title: null, h1: []), Keyword, false), c => Assert.False(string.IsNullOrWhiteSpace(c.Detail)));
+    }
+
+    [Fact]
+    public void Version_is_2() => Assert.Equal(2, SeoRules.Version);
+
+    [Theory]
+    [InlineData(6, RuleResult.Pass)]
+    [InlineData(3, RuleResult.Warn)]
+    [InlineData(2, RuleResult.Fail)]
+    public void Lsi_coverage_thresholds(int found, RuleResult expected)
+    {
+        var lsi = Enumerable.Range(1, 12).Select(i => $"cụm số{i} riêng").ToList();
+        var content = Text(700, 7) + " " + string.Join(". ", lsi.Take(found).Select(l => l.ToUpperInvariant()));
+
+        var check = SeoRules.Evaluate(Perfect(content: content), Keyword, false, lsi).Single(c => c.Code == "KW_LSI_COVERAGE");
+
+        Assert.Equal(expected, check.Result);
+        Assert.StartsWith($"{found}/12 LSI", check.Detail);
+    }
+
+    [Fact]
+    public void Lsi_coverage_not_applicable_without_lsi_or_for_guessed_keyword()
+    {
+        static RuleCheck Lsi(IReadOnlyList<string>? lsi, string? keyword = Keyword) =>
+            SeoRules.Evaluate(Perfect(), keyword, false, lsi).Single(c => c.Code == "KW_LSI_COVERAGE");
+
+        Assert.Equal(RuleResult.NotApplicable, Lsi(null).Result);
+        Assert.Equal("Từ khóa chưa có LSI trong kho.", Lsi([]).Detail);
+        Assert.Equal(RuleResult.NotApplicable, Lsi(["gỗ"], keyword: null).Result);
+        Assert.Equal(100, SeoRules.Score(SeoRules.Evaluate(Perfect(), Keyword, false, [])));
+    }
+
+    [Fact]
+    public void Lsi_detail_lists_at_most_five_missing()
+    {
+        string[] lsi = ["đèn ngủ", "gỗ óc chó", "ánh sáng vàng", "phòng ngủ", "đèn bàn", "quà tặng", "cho bé", "tiết kiệm điện"];
+
+        var all = SeoRules.Evaluate(Perfect(content: "gỗ óc chó"), Keyword, false, lsi).Single(c => c.Code == "KW_LSI_COVERAGE");
+        var full = SeoRules.Evaluate(Perfect(content: string.Join(" ", lsi)), Keyword, false, lsi).Single(c => c.Code == "KW_LSI_COVERAGE");
+
+        Assert.Equal("1/8 LSI: thiếu đèn ngủ, ánh sáng vàng, phòng ngủ, đèn bàn, quà tặng…", all.Detail);
+        Assert.Equal("8/8 LSI", full.Detail);
     }
 }

@@ -1,5 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
     <ProjectReference Include="..\ContentFactory.ContentGeneration.Domain\ContentFactory.ContentGeneration.Domain.csproj" />
+    <ProjectReference Include="..\..\..\Shared\ContentFactory.Ai\ContentFactory.Ai.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ContentFactory.ContentGeneration.Tests" />
   </ItemGroup>
 </Project>

@@ -1,0 +1,43 @@
+<UserControl x:Class="ContentFactory.Shell.Wpf.Views.ErrorToast"
+             x:Name="ToastRoot"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+             mc:Ignorable="d"
+             IsHitTestVisible="False"
+             Focusable="False"
+             Visibility="{Binding Message, ElementName=ToastRoot, Converter={StaticResource NullToCollapsed}}">
+    <Grid>
+        <Border x:Name="Toast" Style="{StaticResource MessageBar}" Tag="True"
+                HorizontalAlignment="Right" VerticalAlignment="Bottom"
+                Margin="0,0,24,20" Opacity="0" MaxWidth="520">
+            <Border.Effect>
+                <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.18" />
+            </Border.Effect>
+            <Border.Triggers>
+                <EventTrigger RoutedEvent="Binding.TargetUpdated">
+                    <BeginStoryboard>
+                        <Storyboard>
+                            <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="Opacity">
+                                <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0" />
+                                <LinearDoubleKeyFrame KeyTime="0:0:0.15" Value="1" />
+                                <LinearDoubleKeyFrame KeyTime="0:0:4" Value="1" />
+                                <LinearDoubleKeyFrame KeyTime="0:0:4.5" Value="0" />
+                            </DoubleAnimationUsingKeyFrames>
+                        </Storyboard>
+                    </BeginStoryboard>
+                </EventTrigger>
+            </Border.Triggers>
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Style="{StaticResource Icon}" Text="&#xF071;" FontSize="14"
+                           Foreground="{StaticResource AlertDangerTextBrush}" />
+                <TextBlock x:Name="ToastText" Text="{Binding Message, ElementName=ToastRoot, NotifyOnTargetUpdated=True}"
+                           Margin="8,0,0,0" TextWrapping="Wrap" MaxWidth="470"
+                           Foreground="{StaticResource AlertDangerTextBrush}"
+                           Binding.TargetUpdated="OnToastUpdated"
+                           AutomationProperties.LiveSetting="Assertive" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

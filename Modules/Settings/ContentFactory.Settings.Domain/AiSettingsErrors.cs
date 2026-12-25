@@ -28,5 +28,11 @@ public static class AiSettingsErrors
 
     public static Error DuplicateName(string name) => new("AiSettings.DuplicateName", $"Tên \"{name}\" bị trùng.");
 
+    public static Error PriceInvalid(string name) =>
+        new("AiSettings.PriceInvalid", $"\"{name}\": Giá token phải là số từ 0 trở lên, ví dụ 0,5.");
+
+    public static Error PriceIncomplete(string name) =>
+        new("AiSettings.PriceIncomplete", $"\"{name}\": Hãy nhập cả giá đầu vào và giá đầu ra, hoặc để trống cả hai.");
+
     private static string Short(string name) => name.Length <= 30 ? name : name[..30] + "…";
 }

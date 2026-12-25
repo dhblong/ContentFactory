@@ -13,27 +13,41 @@
 
 ```text
 ContentFactory.sln
-├── Modules/
-│   ├── Campaigns/
-│   │   ├── ContentFactory.Campaigns.Domain/
-│   │   ├── ContentFactory.Campaigns.Application/
-│   │   └── ContentFactory.Campaigns.Infrastructure/
-│   ├── PromptEngine/
-│   │   ├── ContentFactory.PromptEngine.Domain/
-│   │   ├── ContentFactory.PromptEngine.Application/
-│   │   └── ContentFactory.PromptEngine.Infrastructure/
-│   ├── ContentGeneration/
-│   │   ├── ContentFactory.ContentGeneration.Domain/
-│   │   ├── ContentFactory.ContentGeneration.Application/
-│   │   └── ContentFactory.ContentGeneration.Infrastructure/
-│   └── PublishingExport/
-│       ├── ContentFactory.PublishingExport.Domain/
-│       ├── ContentFactory.PublishingExport.Application/
-│       └── ContentFactory.PublishingExport.Infrastructure/
+├── Modules/      # mỗi module: Domain / Application / Infrastructure
+│   ├── Campaigns/              # Chiến dịch, kế hoạch bài viết (từ khóa chính, intent, người đọc)
+│   ├── ContentGeneration/      # AI viết bài hàng loạt, chi phí, phiên bản bài
+│   ├── Crawler/                # Quét website
+│   ├── GoogleServices/         # Google Ads, Search Console
+│   ├── Keywords/               # Kho từ khóa, lọc và gom nhóm bằng AI, LSI
+│   ├── PromptEngine/           # Ghép prompt
+│   ├── PublishingExport/       # Chưa làm
+│   ├── SeoAudit/               # Chấm SEO
+│   ├── Settings/               # config.xml: MariaDB, AI, giá token
+│   └── WritingStyles/          # Bài viết mẫu và quy tắc văn phong
 ├── Shared/
-│   ├── ContentFactory.BuildingBlocks/      # Result<T>, Clock, Hashing, Outbox/Job contracts
-│   └── ContentFactory.Persistence.MariaDb/ # DbContext, Migrations, Dapper/Bulk helpers
-└── Shell.Wpf/                              # Generic Host, DI, CommunityToolkit.Mvvm, Views
+│   ├── ContentFactory.Ai/                      # Gọi Claude, Gemini, AI kiểu OpenAI
+│   ├── ContentFactory.BuildingBlocks/          # Result, Error, kiểu dùng chung
+│   ├── ContentFactory.Markup/                  # Markdown <-> HTML
+│   ├── ContentFactory.Persistence.Abstractions/
+│   └── ContentFactory.Persistence.MariaDb/     # Dapper, DbUp
+├── Shell.Wpf/    # Generic Host, DI, MVVM, Views; nơi duy nhất nối các module
+├── tests/        # test từng module, test MariaDB thật, test ranh giới module
+└── docs/superpowers/   # specs: thiết kế đã duyệt; plans: kế hoạch
+```
+
+Các module không tham chiếu lẫn nhau; `tests/ContentFactory.ArchitectureTests` kiểm tra điều này.
+
+### Tiến độ (2026-12-25)
+
+| Phần | Trạng thái | Thiết kế trong `docs/superpowers/specs/` |
+|---|---|---|
+| Lọc và gom nhóm từ khóa bằng AI | Xong | `2026-12-25-keyword-filter-design.md`, `2026-12-25-keyword-ai-grouping-design.md` |
+| Bài viết mẫu, văn phong | Xong | `2026-12-25-writing-styles-design.md` |
+| Đợt 1: nhóm từ khóa → danh sách bài → prompt | Xong | `2026-12-25-article-plan-design.md` |
+| Đợt 2: AI viết bài hàng loạt | Xong, chưa thử với AI thật | `2026-12-25-mass-writing-design.md` |
+| Đợt 3: AI chấm văn phong, người dùng duyệt | Chờ duyệt thiết kế | `2026-12-25-article-review-design.md` |
+
+Test MariaDB chỉ chạy khi có biến môi trường `CF_TEST_MARIADB`.
 
 ## 4.Lưu ý quan trọng
 .Code tổ chức theo nguyên tắc solid

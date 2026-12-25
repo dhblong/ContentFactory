@@ -60,6 +60,19 @@ public sealed class AiSettingsServiceTests : IDisposable
     }
 
     [Fact]
+    public void Prices_round_trip_and_bad_prices_are_not_saved()
+    {
+        var priced = new AiProviderDto("a", AiProviderKind.OpenAI, "k", "m", "", true, true, 0.25m, 12);
+        Assert.True(_service.Save([priced]).IsSuccess);
+        Assert.Equal([priced], _service.GetProviders());
+        Assert.Equal("0.25", _file.Values["AiProviders:0:InputPrice"]);
+
+        Assert.Equal("AiSettings.PriceInvalid", _service.Save([priced with { InputPrice = -1 }]).Error.Code);
+        Assert.Equal("AiSettings.PriceIncomplete", _service.Save([priced with { OutputPrice = null }]).Error.Code);
+        Assert.Equal([priced], _service.GetProviders());
+    }
+
+    [Fact]
     public void Invalid_list_is_not_saved()
     {
         var result = _service.Save([new("a", AiProviderKind.OpenAI, "k", "m", "", true, false)]);
@@ -108,6 +121,17 @@ public sealed class AiSettingsServiceTests : IDisposable
         Assert.Equal("AiSettings.ApiKeyRequired", bad.Error.Code);
         Assert.Single(_catalog.Calls);
         Assert.False(File.Exists(_file.Path));
+    }
+
+    [Fact]
+    public async Task Test_does_not_require_a_model_to_be_selected()
+    {
+        var result = await _service.TestAsync(
+            new("Gemini chính", AiProviderKind.Gemini, "gemini-key", "", "", true, false),
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(["m1", "m2"], result.Value);
     }
 
     [Fact]

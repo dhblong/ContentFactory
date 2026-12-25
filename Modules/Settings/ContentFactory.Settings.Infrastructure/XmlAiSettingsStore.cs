@@ -18,6 +18,8 @@ public static class AiSettingsKeys
     public const string BaseUrl = "BaseUrl";
     public const string Enabled = "Enabled";
     public const string IsDefault = "IsDefault";
+    public const string InputPrice = "InputPrice";
+    public const string OutputPrice = "OutputPrice";
 }
 
 internal sealed class XmlAiSettingsStore(XmlSettingsFile file) : IAiSettingsStore
@@ -52,7 +54,9 @@ internal sealed class XmlAiSettingsStore(XmlSettingsFile file) : IAiSettingsStor
                 Get(AiSettingsKeys.Model),
                 Get(AiSettingsKeys.BaseUrl),
                 IsTrue(Get(AiSettingsKeys.Enabled)),
-                IsTrue(Get(AiSettingsKeys.IsDefault))));
+                IsTrue(Get(AiSettingsKeys.IsDefault)),
+                Price(Get(AiSettingsKeys.InputPrice)),
+                Price(Get(AiSettingsKeys.OutputPrice))));
         }
 
         return providers;
@@ -68,7 +72,12 @@ internal sealed class XmlAiSettingsStore(XmlSettingsFile file) : IAiSettingsStor
             [AiSettingsKeys.BaseUrl] = p.BaseUrl,
             [AiSettingsKeys.Enabled] = p.Enabled ? "true" : "false",
             [AiSettingsKeys.IsDefault] = p.IsDefault ? "true" : "false",
+            [AiSettingsKeys.InputPrice] = p.InputPrice?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
+            [AiSettingsKeys.OutputPrice] = p.OutputPrice?.ToString(CultureInfo.InvariantCulture) ?? string.Empty,
         })]);
+
+    private static decimal? Price(string value) =>
+        decimal.TryParse(value, NumberStyles.AllowDecimalPoint | NumberStyles.AllowLeadingWhite | NumberStyles.AllowTrailingWhite, CultureInfo.InvariantCulture, out var price) ? price : null;
 
     private static bool IsTrue(string value) =>
         value.Trim().Equals("true", StringComparison.OrdinalIgnoreCase) || value.Trim() == "1";

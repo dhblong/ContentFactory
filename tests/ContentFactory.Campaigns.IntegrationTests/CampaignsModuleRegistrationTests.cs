@@ -1,4 +1,5 @@
 using ContentFactory.Campaigns.Application;
+using ContentFactory.Ai;
 using ContentFactory.Campaigns.Infrastructure;
 using ContentFactory.Persistence.Abstractions;
 using ContentFactory.Persistence.MariaDb;
@@ -19,6 +20,7 @@ public sealed class CampaignsModuleRegistrationTests
             .AddSingleton(TimeProvider.System)
             .AddMariaDbPersistence()
             .AddCampaignsModule(configuration)
+            .AddSingleton<IEnabledAiModels, NoAiModels>()
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
 
         Assert.NotNull(provider.GetRequiredService<ICampaignService>());

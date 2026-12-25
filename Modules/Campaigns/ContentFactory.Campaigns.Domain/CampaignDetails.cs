@@ -6,4 +6,5 @@ public sealed record CampaignDetails(
     ContentType ContentType,
     string Language,
     string? Tone,
-    int VariantsPerTopic);
+    int VariantsPerTopic,
+    Guid? WritingStyleId = null);

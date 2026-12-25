@@ -7,20 +7,15 @@
              xmlns:views="clr-namespace:ContentFactory.Shell.Wpf.Views"
              mc:Ignorable="d"
              d:DataContext="{d:DesignInstance Type=vm:SettingsViewModel}">
-    <DockPanel Margin="28,20,28,20">
-        <StackPanel DockPanel.Dock="Top">
-            <TextBlock Style="{StaticResource PageTitle}" Text="Cài đặt" Margin="0,0,0,2" />
-            <TextBlock Style="{StaticResource HintText}" Margin="0,0,0,12"
-                       Text="Cấu hình cơ sở dữ liệu và AI lưu trong config.xml; cấu hình OAuth Google và token được mã hóa theo tài khoản Windows." />
-        </StackPanel>
+    <DockPanel Margin="20,12,20,16">
         <TabControl SelectedIndex="{Binding SelectedTab}" BorderThickness="0" Background="Transparent">
             <TabItem Header="Cơ sở dữ liệu">
                 <views:DatabaseSettingsView DataContext="{Binding Database}" Margin="0,16,0,0" />
             </TabItem>
-            <TabItem Header="AI">
+            <TabItem Header="AI" IsEnabled="{Binding CanOpenOtherTabs}">
                 <views:AiSettingsView DataContext="{Binding Ai}" Margin="0,16,0,0" />
             </TabItem>
-            <TabItem Header="GoogleServices">
+            <TabItem Header="Google" IsEnabled="{Binding CanOpenOtherTabs}">
                 <views:GoogleServicesSettingsView DataContext="{Binding GoogleServices}" Margin="0,16,0,0" />
             </TabItem>
         </TabControl>

@@ -23,7 +23,20 @@ public sealed class SeoAuditorTests
         Assert.Equal(SeoRules.Version, report.RulesVersion);
         var first = report.Checks[0];
         Assert.Equal(("KW_IN_TITLE", "Từ khóa", "Từ khóa trong title", SeoCheckResult.Pass), (first.Code, first.Group, first.Name, first.Result));
-        Assert.Equal(20, report.Checks.Count);
+        Assert.Equal(21, report.Checks.Count);
+    }
+
+    [Fact]
+    public void Lsi_is_scored_only_for_a_given_keyword()
+    {
+        var facts = SeoRulesTests.Perfect(content: SeoRulesTests.Text(700, 7) + " gỗ óc chó");
+        string[] lsi = ["gỗ óc chó", "ánh sáng vàng"];
+
+        var given = new SeoAuditor(new StubReader(facts)).Audit(Url, "<html/>", "đèn ngủ", lsi);
+        var guessed = new SeoAuditor(new StubReader(facts)).Audit(Url, "<html/>", null, lsi);
+
+        Assert.Equal(SeoCheckResult.Pass, given.Checks.Single(c => c.Code == "KW_LSI_COVERAGE").Result);
+        Assert.Equal(SeoCheckResult.NotApplicable, guessed.Checks.Single(c => c.Code == "KW_LSI_COVERAGE").Result);
     }
 
     [Fact]

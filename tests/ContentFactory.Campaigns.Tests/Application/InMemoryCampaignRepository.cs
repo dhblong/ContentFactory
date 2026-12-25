@@ -19,6 +19,11 @@ internal sealed class InMemoryCampaignRepository : ICampaignRepository
         Task.FromResult<IReadOnlyList<CampaignSummaryDto>>(
             [.. _store.Values.OrderByDescending(c => c.UpdatedAt).Select(c => c.ToSummary())]);
 
+    public Task<IReadOnlyList<UsedKeyword>> ListUsedKeywordsAsync(Guid exceptCampaignId, CancellationToken ct) =>
+        Task.FromResult<IReadOnlyList<UsedKeyword>>([.. _store.Values
+            .Where(c => c.Id != exceptCampaignId && c.Status != CampaignStatus.Cancelled)
+            .SelectMany(c => c.Topics.Where(t => t.Plan?.MainKeyword is not null).Select(t => new UsedKeyword(t.Plan!.MainKeyword!, c.Name)))]);
+
     public Task AddAsync(Campaign campaign, CancellationToken ct)
     {
         _store.Add(campaign.Id, Copy(campaign, campaign.Version));
@@ -42,7 +47,7 @@ internal sealed class InMemoryCampaignRepository : ICampaignRepository
 
     private static Campaign Copy(Campaign c, int version) => Campaign.Rehydrate(
         c.Id,
-        new CampaignDetails(c.Name, c.Goal, c.ContentType, c.Language, c.Tone, c.VariantsPerTopic),
+        new CampaignDetails(c.Name, c.Goal, c.ContentType, c.Language, c.Tone, c.VariantsPerTopic, c.WritingStyleId),
         c.Status,
         c.Topics.ToList(),
         c.CreatedAt,

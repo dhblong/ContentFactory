@@ -18,8 +18,8 @@ public sealed partial class Campaign
         [CampaignStatus.Draft] = [CampaignStatus.Ready, CampaignStatus.Cancelled],
         [CampaignStatus.Ready] = [CampaignStatus.Draft, CampaignStatus.Running, CampaignStatus.Cancelled],
         [CampaignStatus.Running] = [CampaignStatus.Paused, CampaignStatus.Completed, CampaignStatus.Cancelled],
-        [CampaignStatus.Paused] = [CampaignStatus.Running, CampaignStatus.Cancelled],
-        [CampaignStatus.Completed] = [],
+        [CampaignStatus.Paused] = [CampaignStatus.Running, CampaignStatus.Draft, CampaignStatus.Cancelled],
+        [CampaignStatus.Completed] = [CampaignStatus.Draft],
         [CampaignStatus.Cancelled] = [],
     };
 
@@ -34,6 +34,7 @@ public sealed partial class Campaign
         Language = details.Language;
         Tone = details.Tone;
         VariantsPerTopic = details.VariantsPerTopic;
+        WritingStyleId = details.WritingStyleId;
         Status = status;
         _topics = [.. topics.OrderBy(t => t.Position)];
         CreatedAt = createdAt;
@@ -54,6 +55,9 @@ public sealed partial class Campaign
     public string? Tone { get; private set; }
 
     public int VariantsPerTopic { get; private set; }
+
+    /// <summary>Văn phong đã chọn; có thể trỏ tới văn phong đã bị xóa ở module Bài viết mẫu.</summary>
+    public Guid? WritingStyleId { get; private set; }
 
     public CampaignStatus Status { get; private set; }
 
@@ -95,7 +99,7 @@ public sealed partial class Campaign
             return validated;
         }
 
-        (Name, Goal, ContentType, Language, Tone, VariantsPerTopic) = validated.Value;
+        (Name, Goal, ContentType, Language, Tone, VariantsPerTopic, WritingStyleId) = validated.Value;
         Touch(clock);
         return Result.Success();
     }
@@ -135,6 +139,75 @@ public sealed partial class Campaign
 
         Touch(clock);
         return Result.Success(new TopicImport(added, duplicates, blank));
+    }
+
+    /// <summary>Thêm tất cả hoặc không thêm bài nào.</summary>
+    public Result AddArticles(IReadOnlyList<(string Title, ArticlePlan Plan)> articles, TimeProvider clock)
+    {
+        ArgumentNullException.ThrowIfNull(articles);
+        if (Status != CampaignStatus.Draft)
+        {
+            return Result.Failure(CampaignErrors.NotEditable);
+        }
+
+        var added = new List<CampaignTopic>(articles.Count);
+        foreach (var (title, plan) in articles)
+        {
+            var topic = CheckArticle(Guid.NewGuid(), title, plan, _topics.Count + added.Count, _topics.Concat(added));
+            if (topic.IsFailure)
+            {
+                return topic;
+            }
+
+            added.Add(topic.Value);
+        }
+
+        _topics.AddRange(added);
+        Touch(clock);
+        return Result.Success();
+    }
+
+    public Result UpdateArticle(Guid topicId, string title, ArticlePlan plan, TimeProvider clock)
+    {
+        if (Status != CampaignStatus.Draft)
+        {
+            return Result.Failure(CampaignErrors.NotEditable);
+        }
+
+        var index = _topics.FindIndex(t => t.Id == topicId);
+        if (index < 0)
+        {
+            return Result.Failure(CampaignErrors.TopicNotFound);
+        }
+
+        var topic = CheckArticle(topicId, title, plan, _topics[index].Position, _topics.Where(t => t.Id != topicId));
+        if (topic.IsFailure)
+        {
+            return topic;
+        }
+
+        _topics[index] = topic.Value;
+        Touch(clock);
+        return Result.Success();
+    }
+
+    private static Result<CampaignTopic> CheckArticle(Guid id, string title, ArticlePlan plan, int position, IEnumerable<CampaignTopic> others)
+    {
+        title = string.Join(' ', (title ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+        if (title.Length is 0 or > MaxTopicLength)
+        {
+            return Result.Failure<CampaignTopic>(title.Length == 0 ? CampaignErrors.TitleRequired : CampaignErrors.TopicTooLong);
+        }
+
+        if (others.Any(t => string.Equals(DedupeKey(t.Text), DedupeKey(title), StringComparison.OrdinalIgnoreCase)))
+        {
+            return Result.Failure<CampaignTopic>(CampaignErrors.DuplicateTitle(title));
+        }
+
+        var clean = ArticlePlan.Clean(plan);
+        return clean.IsSuccess
+            ? Result.Success(new CampaignTopic(id, title, position, clean.Value))
+            : Result.Failure<CampaignTopic>(clean.Error);
     }
 
     public Result RemoveTopic(Guid topicId, TimeProvider clock)

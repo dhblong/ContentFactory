@@ -404,20 +404,23 @@ public sealed class CrawlerNavigationTests
 
     private MainViewModel Main(out CrawlerViewModel crawler)
     {
-        var editor = new CampaignEditorViewModel(_service, _dialogs);
+        var editor = EditorVm.Create(_service, _dialogs);
         crawler = CrawlerVm.Create(_crawler, _service, _dialogs);
         crawler.StartUrl = "a.com";
         return new MainViewModel(
-            new CampaignListViewModel(_service, editor, _dialogs),
+            new CampaignListViewModel(_service, editor, _dialogs, EditorVm.NoWriting()),
             crawler,
+            new KeywordsViewModel(new FakeKeywordService(), _dialogs),
+            new WritingStylesViewModel(new FakeWritingStyleService(), new FakeDialogService()),
             new DatabaseStartup(new ScriptedMigrator(Result.Success()), new FakeSettingsService()),
-            () => new SettingsViewModel(new DatabaseSettingsViewModel(new FakeSettingsService()), new AiSettingsViewModel(new FakeAiSettingsService())));
+            () => new SettingsViewModel(new DatabaseSettingsViewModel(new FakeSettingsService()), new AiSettingsViewModel(new FakeAiSettingsService(), new FakeDialogService())));
     }
 
     [Fact]
     public async Task Leaving_and_returning_keeps_the_same_crawler_and_results()
     {
         var main = Main(out var crawler);
+        await main.InitializeAsync();
         _crawler.Pages.Add(FakeCrawler.Page("/"));
         _crawler.Gate = new TaskCompletionSource();
         main.ShowCrawlerCommand.Execute(null);

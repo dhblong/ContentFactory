@@ -1,3 +1,4 @@
+using ContentFactory.Campaigns.Application.Contracts;
 using ContentFactory.Campaigns.Application;
 using ContentFactory.Campaigns.Domain;
 using ContentFactory.Persistence.Abstractions;
@@ -10,10 +11,34 @@ public sealed class DapperCampaignRepositoryTests(MariaDbFixture fixture) : ICla
     private readonly CancellationToken _ct = TestContext.Current.CancellationToken;
 
     [Fact]
+    public async Task Article_plans_round_trip_and_changes_keep_the_topic_row()
+    {
+        var (repository, _) = await ArrangeAsync();
+        var campaign = NewCampaign("Kế hoạch");
+        campaign.AddTopics("nhập tay", TimeProvider.System);
+        var plan = new ArticlePlan("đèn \"ngủ\" 🌙", ["đèn đẹp", "mẫu đèn"], ArticleIntent.Compare, "người thuê nhà", 1_500, "nhắc bảo hành");
+        campaign.AddArticles([("Bài một", plan)], TimeProvider.System);
+        await repository.AddAsync(campaign, _ct);
+
+        var loaded = (await repository.GetAsync(campaign.Id, _ct))!;
+        Assert.Null(loaded.Topics[0].Plan);
+        Assert.Equivalent(plan, loaded.Topics[1].Plan, strict: true);
+
+        loaded.UpdateArticle(loaded.Topics[1].Id, "Bài 1", plan with { MainKeyword = "đèn bàn" }, TimeProvider.System);
+        Assert.True((await repository.UpdateAsync(loaded, _ct)).IsSuccess);
+        var changed = (await repository.GetAsync(campaign.Id, _ct))!.Topics[1];
+        Assert.Equal((campaign.Topics[1].Id, "Bài 1", "đèn bàn"), (changed.Id, changed.Text, changed.Plan!.MainKeyword));
+
+        Assert.Empty(await repository.ListUsedKeywordsAsync(campaign.Id, _ct));
+        Assert.Equal([new UsedKeyword("đèn bàn", "Kế hoạch")], await repository.ListUsedKeywordsAsync(Guid.NewGuid(), _ct));
+    }
+
+    [Fact]
     public async Task Add_then_get_round_trips_all_fields_including_vietnamese_and_emoji()
     {
         var (repository, _) = await ArrangeAsync();
-        var campaign = NewCampaign("Chiến dịch 🎯 Đèn trang trí");
+        var styleId = Guid.NewGuid();
+        var campaign = Campaign.Create(Details("Chiến dịch 🎯 Đèn trang trí") with { WritingStyleId = styleId }, TimeProvider.System).Value;
         campaign.AddTopics("Đèn ngủ 🌙\nĐèn chùm pha lê", TimeProvider.System);
 
         await repository.AddAsync(campaign, _ct);
@@ -26,6 +51,7 @@ public sealed class DapperCampaignRepositoryTests(MariaDbFixture fixture) : ICla
         Assert.Equal("vi", loaded.Language);
         Assert.Null(loaded.Tone);
         Assert.Equal(3, loaded.VariantsPerTopic);
+        Assert.Equal(styleId, loaded.WritingStyleId);
         Assert.Equal(CampaignStatus.Draft, loaded.Status);
         Assert.Equal(campaign.Topics, loaded.Topics);
         Assert.Equal(campaign.CreatedAt.ToUnixTimeMilliseconds(), loaded.CreatedAt.ToUnixTimeMilliseconds());

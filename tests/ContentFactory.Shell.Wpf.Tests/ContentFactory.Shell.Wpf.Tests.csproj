@@ -11,4 +11,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\Shell.Wpf\Shell.Wpf.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <Compile Include="..\ContentFactory.ContentGeneration.Tests\Fakes.cs" Link="ContentGenerationFakes.cs" />
+  </ItemGroup>
 </Project>

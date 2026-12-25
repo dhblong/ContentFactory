@@ -10,6 +10,7 @@ using CommunityToolkit.Mvvm.Input;
 using ContentFactory.Campaigns.Application;
 using ContentFactory.Campaigns.Application.Contracts;
 using ContentFactory.Crawler.Application;
+using ContentFactory.Keywords.Application;
 using ContentFactory.SeoAudit.Application;
 using ContentFactory.Shell.Wpf.Services;
 
@@ -30,6 +31,7 @@ public sealed partial class CrawlerViewModel : ObservableObject
     private readonly ISeoAuditor auditor;
     private readonly CrawlArchive archive;
     private readonly ICampaignService campaigns;
+    private readonly IKeywordService keywordBank;
     private readonly IDialogService dialogs;
     private readonly TimeProvider time;
 
@@ -39,6 +41,7 @@ public sealed partial class CrawlerViewModel : ObservableObject
         ISeoAuditor auditor,
         CrawlArchive archive,
         ICampaignService campaigns,
+        IKeywordService keywordBank,
         IDialogService dialogs,
         TimeProvider time)
     {
@@ -47,6 +50,7 @@ public sealed partial class CrawlerViewModel : ObservableObject
         this.auditor = auditor;
         this.archive = archive;
         this.campaigns = campaigns;
+        this.keywordBank = keywordBank;
         this.dialogs = dialogs;
         this.time = time;
         Filters =
@@ -292,6 +296,7 @@ public sealed partial class CrawlerViewModel : ObservableObject
         Reset();
         _host = start.Host;
         var keywords = await LoadKeywordsAsync(start);
+        var lsi = await LoadLsiAsync();
         using var stop = new CancellationTokenSource();
         _stop = stop;
         _control = new CrawlControl();
@@ -305,7 +310,7 @@ public sealed partial class CrawlerViewModel : ObservableObject
         StartTimer();
         try
         {
-            var result = await crawler.RunAsync(start, options, Enqueue, _control, stop.Token, (page, html) => Score(page, html, keywords));
+            var result = await crawler.RunAsync(start, options, Enqueue, _control, stop.Token, (page, html) => Score(page, html, keywords, lsi));
             (status, error, StatusText) =
                 result.IsFailure ? (CrawlRunStatus.Failed, (string?)result.Error.Message, $"Lỗi: {result.Error.Message}")
                 : stop.IsCancellationRequested ? (CrawlRunStatus.Stopped, null, "Đã dừng")
@@ -534,7 +539,8 @@ public sealed partial class CrawlerViewModel : ObservableObject
             }
 
             await archive.SetKeywordAsync(row.Page.Url, keyword, CancellationToken.None);
-            var report = auditor.Audit(row.Page.Url, fetched.Body, keyword);
+            var lsi = await LoadLsiAsync();
+            var report = auditor.Audit(row.Page.Url, fetched.Body, keyword, lsi.For(keyword));
             await archive.ReplaceAuditAsync(run.Id, row.Page.Url, report, CancellationToken.None);
             _reports[row.Page.Url.AbsoluteUri] = report;
             row.Report = report;
@@ -559,8 +565,29 @@ public sealed partial class CrawlerViewModel : ObservableObject
     private bool CanRescore() =>
         SelectedRow is { Page.IsHtmlOk: true, Change: not RowChange.Gone } && IsLatestRun && CanUseDatabase && !IsRunning && !IsBusy;
 
-    private void Score(CrawledPage page, string html, IReadOnlyDictionary<string, string> keywords) =>
-        _reports[page.Url.AbsoluteUri] = auditor.Audit(page.Url, html, keywords.GetValueOrDefault(CrawlKeys.UrlHash(page.Url)));
+    private void Score(CrawledPage page, string html, IReadOnlyDictionary<string, string> keywords, LsiLookup lsi)
+    {
+        var keyword = keywords.GetValueOrDefault(CrawlKeys.UrlHash(page.Url));
+        _reports[page.Url.AbsoluteUri] = auditor.Audit(page.Url, html, keyword, lsi.For(keyword));
+    }
+
+    /// <summary>LSI from the keyword bank for the LSI-coverage check; without it that check is simply not applicable.</summary>
+    private async Task<LsiLookup> LoadLsiAsync()
+    {
+        if (!CanUseDatabase)
+        {
+            return LsiLookup.Empty;
+        }
+
+        try
+        {
+            return await keywordBank.LoadLsiLookupAsync(CancellationToken.None);
+        }
+        catch (Exception)
+        {
+            return LsiLookup.Empty;
+        }
+    }
 
     private async Task<IReadOnlyDictionary<string, string>> LoadKeywordsAsync(Uri start)
     {

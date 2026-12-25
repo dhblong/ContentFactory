@@ -1,5 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <ProjectReference Include="..\..\Modules\Campaigns\ContentFactory.Campaigns.Application\ContentFactory.Campaigns.Application.csproj" />
+    <ProjectReference Include="..\..\Modules\Campaigns\ContentFactory.Campaigns.Infrastructure\ContentFactory.Campaigns.Infrastructure.csproj" />
   </ItemGroup>
 </Project>

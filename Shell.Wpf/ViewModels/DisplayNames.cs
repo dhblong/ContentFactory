@@ -12,6 +12,18 @@ public static class DisplayNames
         [CampaignContentType.LongForm] = "Bài dài",
     };
 
+    private static readonly Dictionary<CampaignArticleIntent, string> Intents = new()
+    {
+        [CampaignArticleIntent.Learn] = "Tìm hiểu",
+        [CampaignArticleIntent.Ideas] = "Tìm ý tưởng",
+        [CampaignArticleIntent.Compare] = "So sánh – chọn mua",
+        [CampaignArticleIntent.Buy] = "Mua ngay",
+    };
+
+    public static IReadOnlyList<KeyValuePair<CampaignArticleIntent, string>> IntentOptions { get; } = [.. Intents];
+
+    public static string Of(CampaignArticleIntent value) => Intents[value];
+
     private static readonly Dictionary<CampaignState, string> States = new()
     {
         [CampaignState.Draft] = "Nháp",

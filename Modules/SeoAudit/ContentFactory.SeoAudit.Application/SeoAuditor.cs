@@ -4,11 +4,11 @@ namespace ContentFactory.SeoAudit.Application;
 
 public sealed class SeoAuditor(IHtmlFactsReader reader) : ISeoAuditor
 {
-    public SeoReport Audit(Uri url, string html, string? keyword)
+    public SeoReport Audit(Uri url, string html, string? keyword, IReadOnlyList<string>? lsi = null)
     {
         var facts = reader.Read(url, html);
         var (chosen, isGuess, fromTitle) = ChooseKeyword(facts, keyword);
-        var checks = SeoRules.Evaluate(facts, chosen, fromTitle);
+        var checks = SeoRules.Evaluate(facts, chosen, fromTitle, isGuess ? null : lsi);
         return new SeoReport(chosen, isGuess, SeoRules.Score(checks), SeoRules.Version, [.. checks.Select(ToContract)]);
     }
 

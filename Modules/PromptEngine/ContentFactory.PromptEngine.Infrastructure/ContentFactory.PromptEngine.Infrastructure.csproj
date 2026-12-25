@@ -3,4 +3,10 @@
     <ProjectReference Include="..\ContentFactory.PromptEngine.Application\ContentFactory.PromptEngine.Application.csproj" />
     <ProjectReference Include="..\..\..\Shared\ContentFactory.Persistence.Abstractions\ContentFactory.Persistence.Abstractions.csproj" />
   </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Dapper" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Scripts\**\*.sql" />
+  </ItemGroup>
 </Project>

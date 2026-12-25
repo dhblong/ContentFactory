@@ -1,22 +1,110 @@
+using System.Collections.ObjectModel;
 using System.IO;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ContentFactory.GoogleServices.Application;
 using ContentFactory.Shell.Wpf.Services;
-using System.Collections.ObjectModel;
 
 namespace ContentFactory.Shell.Wpf.ViewModels;
 
 public sealed partial class GoogleServicesSettingsViewModel : ObservableObject
 {
+    private static readonly TimeSpan SignInTimeout = TimeSpan.FromMinutes(5);
     private readonly IGoogleAuthorizationService _authorization;
+    private readonly IGoogleAdsAccountSettings _adsAccounts;
     private readonly IDialogService _dialogs;
 
-    public GoogleServicesSettingsViewModel(IGoogleAuthorizationService authorization, IDialogService dialogs)
+    public GoogleServicesSettingsViewModel(IGoogleAuthorizationService authorization, IGoogleAdsAccountSettings adsAccounts, IDialogService dialogs)
     {
         _authorization = authorization;
+        _adsAccounts = adsAccounts;
         _dialogs = dialogs;
-        _ = RefreshStatusAsync();
+        Initialization = Task.WhenAll(RefreshStatusAsync(), LoadAdsAccountAsync());
+    }
+
+    /// <summary>Completes when the saved session and Ads account have been read.</summary>
+    public Task Initialization { get; }
+
+    /// <summary>Ids the signed-in Gmail can open, filled by "Tải danh sách"; the box stays editable.</summary>
+    public ObservableCollection<string> AdsCustomers { get; } = [];
+
+    [ObservableProperty]
+    public partial string AdsCustomerId { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string AdsLoginCustomerId { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string AdsAccountMessage { get; private set; } = "Chọn tài khoản Google Ads dùng để tra lượng tìm kiếm.";
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(LoadAdsAccountsCommand), nameof(SaveAdsAccountCommand))]
+    public partial bool IsAdsBusy { get; private set; }
+
+    private bool CanUseAdsAccount() => !IsAdsBusy;
+
+    [RelayCommand(CanExecute = nameof(CanUseAdsAccount))]
+    private async Task LoadAdsAccountsAsync()
+    {
+        IsAdsBusy = true;
+        AdsAccountMessage = "Đang tải danh sách tài khoản…";
+        try
+        {
+            var ids = await _adsAccounts.ListAccessibleCustomersAsync(CancellationToken.None);
+            AdsCustomers.Clear();
+            foreach (var id in ids)
+            {
+                AdsCustomers.Add(id);
+            }
+
+            AdsAccountMessage = ids.Count == 0
+                ? "Gmail này chưa vào được tài khoản Google Ads nào."
+                : $"Tìm thấy {ids.Count} tài khoản. Chọn một rồi bấm Lưu.";
+        }
+        catch (Exception ex)
+        {
+            AdsAccountMessage = $"Không tải được danh sách tài khoản: {ex.Message}";
+        }
+        finally
+        {
+            IsAdsBusy = false;
+        }
+    }
+
+    [RelayCommand(CanExecute = nameof(CanUseAdsAccount))]
+    private async Task SaveAdsAccountAsync()
+    {
+        IsAdsBusy = true;
+        try
+        {
+            var login = string.IsNullOrWhiteSpace(AdsLoginCustomerId) ? null : AdsLoginCustomerId.Trim();
+            await _adsAccounts.SaveAsync(new GoogleAdsAccount(AdsCustomerId.Trim(), login), CancellationToken.None);
+            AdsAccountMessage = "Đã lưu tài khoản Google Ads.";
+        }
+        catch (Exception ex)
+        {
+            AdsAccountMessage = ex is ArgumentException arg ? arg.Message.Split(" (Parameter", 2)[0] : $"Không lưu được: {ex.Message}";
+        }
+        finally
+        {
+            IsAdsBusy = false;
+        }
+    }
+
+    private async Task LoadAdsAccountAsync()
+    {
+        try
+        {
+            if (await _adsAccounts.GetAsync(CancellationToken.None) is { } account)
+            {
+                AdsCustomerId = account.CustomerId;
+                AdsLoginCustomerId = account.LoginCustomerId ?? string.Empty;
+            }
+        }
+        catch (Exception ex)
+        {
+            AdsAccountMessage = $"Không đọc được tài khoản Google Ads đã lưu: {ex.Message}";
+        }
     }
 
     [ObservableProperty]
@@ -44,30 +132,6 @@ public sealed partial class GoogleServicesSettingsViewModel : ObservableObject
     public partial bool IsConnected { get; private set; }
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(GetKeywordIdeasCommand))]
-    public partial string KeywordCustomerId { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string KeywordLoginCustomerId { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string KeywordSeeds { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string KeywordUrl { get; set; } = string.Empty;
-
-    [ObservableProperty]
-    public partial string KeywordLanguageId { get; set; } = "1040";
-
-    [ObservableProperty]
-    public partial string KeywordGeoTargetId { get; set; } = "2704";
-
-    [ObservableProperty]
-    public partial string KeywordIdeasMessage { get; private set; } = "Nhập từ khóa gốc hoặc URL để bắt đầu.";
-
-    public ObservableCollection<GoogleKeywordIdea> KeywordIdeas { get; } = [];
-
-    [ObservableProperty]
     public partial string SearchConsoleTestMessage { get; private set; } = "Chưa kiểm tra.";
 
     [ObservableProperty]
@@ -77,7 +141,7 @@ public sealed partial class GoogleServicesSettingsViewModel : ObservableObject
     public partial string MerchantCenterTestMessage { get; private set; } = "Chưa kiểm tra.";
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(ConnectCommand), nameof(DisconnectCommand), nameof(LoadClientConfigurationCommand), nameof(TestServicesCommand), nameof(GetKeywordIdeasCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ConnectCommand), nameof(DisconnectCommand), nameof(LoadClientConfigurationCommand), nameof(TestServicesCommand))]
     public partial bool IsBusy { get; private set; }
 
     [RelayCommand(CanExecute = nameof(CanLoadClientConfiguration))]
@@ -125,10 +189,18 @@ public sealed partial class GoogleServicesSettingsViewModel : ObservableObject
 
         IsBusy = true;
         StatusMessage = "Đang mở trình duyệt để xác thực với Google…";
+        // The loopback listener waits for Google's redirect; an abandoned browser tab must not lock the tab forever.
+        using var timeout = new CancellationTokenSource(SignInTimeout);
         try
         {
-            var status = await _authorization.ConnectAsync(CancellationToken.None);
+            var status = await _authorization.ConnectAsync(timeout.Token);
             Apply(status);
+        }
+        catch (OperationCanceledException) when (timeout.IsCancellationRequested)
+        {
+            IsConnected = false;
+            AccountEmail = null;
+            StatusMessage = "Hết thời gian chờ đăng nhập Google. Hãy bấm Đăng nhập Google để thử lại.";
         }
         catch (Exception ex)
         {
@@ -145,43 +217,6 @@ public sealed partial class GoogleServicesSettingsViewModel : ObservableObject
     private bool CanDisconnect() => !IsBusy && IsConnected;
 
     private bool CanTestServices() => !IsBusy && IsConnected;
-
-    private bool CanGetKeywordIdeas() => !IsBusy && IsConnected && !string.IsNullOrWhiteSpace(KeywordCustomerId);
-
-    [RelayCommand(CanExecute = nameof(CanGetKeywordIdeas))]
-    private async Task GetKeywordIdeasAsync()
-    {
-        IsBusy = true;
-        KeywordIdeas.Clear();
-        KeywordIdeasMessage = "Đang lấy gợi ý từ Google Ads…";
-        try
-        {
-            var keywords = KeywordSeeds.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                .Where(keyword => !string.IsNullOrWhiteSpace(keyword)).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-            var request = new GoogleKeywordIdeaRequest(
-                KeywordCustomerId,
-                keywords,
-                string.IsNullOrWhiteSpace(KeywordUrl) ? null : KeywordUrl,
-                KeywordLanguageId,
-                KeywordGeoTargetId,
-                string.IsNullOrWhiteSpace(KeywordLoginCustomerId) ? null : KeywordLoginCustomerId);
-            var ideas = await _authorization.GetKeywordIdeasAsync(request, CancellationToken.None);
-            foreach (var idea in ideas)
-            {
-                KeywordIdeas.Add(idea);
-            }
-
-            KeywordIdeasMessage = ideas.Count == 0 ? "Google Ads không trả về gợi ý nào." : $"Nhận được {ideas.Count} gợi ý từ khóa.";
-        }
-        catch (Exception ex)
-        {
-            KeywordIdeasMessage = $"Không lấy được gợi ý: {ex.Message}";
-        }
-        finally
-        {
-            IsBusy = false;
-        }
-    }
 
     [RelayCommand(CanExecute = nameof(CanTestServices))]
     private async Task TestServicesAsync()

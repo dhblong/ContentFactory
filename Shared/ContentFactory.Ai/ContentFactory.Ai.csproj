@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <InternalsVisibleTo Include="ContentFactory.Ai.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- Consumers see only IAiJsonClient and AiJson; the vendor SDKs stay an implementation detail. -->
+    <PackageReference Include="Anthropic" PrivateAssets="compile" />
+    <PackageReference Include="Google.GenAI" PrivateAssets="compile" />
+    <PackageReference Include="Microsoft.Extensions.Http" />
+  </ItemGroup>
+</Project>

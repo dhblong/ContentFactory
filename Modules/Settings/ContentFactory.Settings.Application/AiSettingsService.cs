@@ -10,7 +10,7 @@ public sealed class AiSettingsService(IAiSettingsStore store, IAiModelCatalog ca
 
     public async Task<Result<IReadOnlyList<string>>> TestAsync(AiProviderDto provider, CancellationToken cancellationToken)
     {
-        var entry = ToDomain(provider);
+        var entry = ToConnectionTestDomain(provider);
         return entry.IsFailure
             ? Result.Failure<IReadOnlyList<string>>(entry.Error)
             : await catalog.ListModelsAsync(entry.Value, cancellationToken);
@@ -41,7 +41,9 @@ public sealed class AiSettingsService(IAiSettingsStore store, IAiModelCatalog ca
         provider.Model,
         provider.BaseUrl,
         provider.Enabled,
-        provider.IsDefault);
+        provider.IsDefault,
+        provider.InputPrice,
+        provider.OutputPrice);
 
     private static Result<AiProvider> ToDomain(AiProviderDto dto) => AiProvider.Create(
         dto.Name,
@@ -50,5 +52,13 @@ public sealed class AiSettingsService(IAiSettingsStore store, IAiModelCatalog ca
         dto.Model,
         dto.BaseUrl,
         dto.Enabled,
-        dto.IsDefault);
+        dto.IsDefault,
+        dto.InputPrice,
+        dto.OutputPrice);
+
+    private static Result<AiProvider> ToConnectionTestDomain(AiProviderDto dto) => AiProvider.CreateForConnectionTest(
+        dto.Name,
+        Enum.Parse<AiProviderType>(dto.Kind.ToString()),
+        dto.ApiKey,
+        dto.BaseUrl);
 }

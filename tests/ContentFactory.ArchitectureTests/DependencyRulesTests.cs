@@ -8,9 +8,10 @@ public sealed class DependencyRulesTests
     private const string PersistenceAbstractions = "ContentFactory.Persistence.Abstractions";
     private const string PersistenceMariaDb = "ContentFactory.Persistence.MariaDb";
     private const string Markup = "ContentFactory.Markup";
+    private const string Ai = "ContentFactory.Ai";
     private const string Shell = "Shell.Wpf";
 
-    private static readonly string[] Modules = ["Campaigns", "PromptEngine", "ContentGeneration", "PublishingExport", "Settings", "Crawler", "SeoAudit", "GoogleServices"];
+    private static readonly string[] Modules = ["Campaigns", "PromptEngine", "ContentGeneration", "PublishingExport", "Settings", "Crawler", "SeoAudit", "GoogleServices", "Keywords", "WritingStyles"];
 
     private static readonly Dictionary<string, string[]> ExpectedReferences = BuildExpectedReferences();
 
@@ -113,6 +114,17 @@ public sealed class DependencyRulesTests
         Assert.Equal("compile", angleSharp.Attribute("PrivateAssets")?.Value);
     }
 
+    [Theory]
+    [InlineData("Google.GenAI")]
+    [InlineData("Anthropic")]
+    public void Ai_packages_are_not_exposed_to_referencing_projects(string package)
+    {
+        var reference = Projects[Ai].Descendants("PackageReference")
+            .Single(r => r.Attribute("Include")!.Value == package);
+
+        Assert.Equal("compile", reference.Attribute("PrivateAssets")?.Value);
+    }
+
     [Fact]
     public void Seo_audit_parser_package_is_not_exposed_to_referencing_projects()
     {
@@ -171,6 +183,7 @@ public sealed class DependencyRulesTests
             [PersistenceAbstractions] = [BuildingBlocks],
             [PersistenceMariaDb] = [PersistenceAbstractions],
             [Markup] = [],
+            [Ai] = [],
         };
 
         var shellRefs = new List<string> { PersistenceMariaDb };
@@ -184,6 +197,13 @@ public sealed class DependencyRulesTests
             shellRefs.Add($"{prefix}.Infrastructure");
         }
 
+        // Các module có gọi AI.
+        rules["ContentFactory.Keywords.Application"] = [.. rules["ContentFactory.Keywords.Application"], Ai];
+
+        rules["ContentFactory.Campaigns.Application"] = [.. rules["ContentFactory.Campaigns.Application"], Ai];
+        rules["ContentFactory.ContentGeneration.Application"] = [.. rules["ContentFactory.ContentGeneration.Application"], Ai];
+        rules["ContentFactory.WritingStyles.Application"] = [.. rules["ContentFactory.WritingStyles.Application"], Ai];
+        rules["ContentFactory.WritingStyles.Infrastructure"] = [.. rules["ContentFactory.WritingStyles.Infrastructure"], Markup];
 
         rules[Shell] = [.. shellRefs];
         return rules;

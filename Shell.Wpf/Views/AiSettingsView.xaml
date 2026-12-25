@@ -11,7 +11,7 @@
             <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="12,0,0,0" Command="{Binding SaveCommand}"
                     VerticalAlignment="Top">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE74E;" FontSize="12" />
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xF0C7;" FontSize="12" />
                     <TextBlock Text="Lưu cấu hình AI" Margin="6,0,0,0" />
                 </StackPanel>
             </Button>
@@ -35,7 +35,7 @@
                         <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="0" Command="{Binding AddCommand}"
                                 AutomationProperties.Name="Thêm AI">
                             <StackPanel Orientation="Horizontal">
-                                <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="12" />
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xF067;" FontSize="12" />
                                 <TextBlock Text="Thêm" Margin="6,0,0,0" />
                             </StackPanel>
                         </Button>
@@ -128,7 +128,7 @@
                                         Command="{Binding DataContext.TestCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                                         ToolTip="Kiểm tra key và lấy danh sách model">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE895;" FontSize="12" />
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xF021;" FontSize="12" />
                                         <TextBlock Text="Kiểm tra" Margin="6,0,0,0" />
                                     </StackPanel>
                                 </Button>
@@ -136,6 +136,23 @@
                                           Text="{Binding Model, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Model" />
                             </DockPanel>
                             <TextBlock Style="{StaticResource HintText}" Text="Bấm &quot;Kiểm tra&quot; để lấy danh sách model của key này." />
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Giá mỗi 1 triệu token (USD)" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="16" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource HintText}" Text="Đầu vào" Margin="0,0,0,4" />
+                                    <TextBox Text="{Binding InputPrice, UpdateSourceTrigger=PropertyChanged}" MaxLength="20" AutomationProperties.Name="Giá token đầu vào" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Style="{StaticResource HintText}" Text="Đầu ra" Margin="0,0,0,4" />
+                                    <TextBox Text="{Binding OutputPrice, UpdateSourceTrigger=PropertyChanged}" MaxLength="20" AutomationProperties.Name="Giá token đầu ra" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Style="{StaticResource HintText}" Text="Xem ở trang giá của nhà cung cấp. Dùng để ước tính chi phí và đặt mức trần khi viết hàng loạt; có thể để trống." />
                             <CheckBox Content="Bật nhà cung cấp này" IsChecked="{Binding Enabled}" Margin="0,14,0,0" />
                         </StackPanel>
                     </ScrollViewer>

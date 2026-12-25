@@ -12,6 +12,8 @@ public static class DependencyInjection
         services.AddSingleton(new MigrationScriptSource(typeof(DependencyInjection).Assembly));
         services.AddSingleton<ICampaignRepository, DapperCampaignRepository>();
         services.AddSingleton<ICampaignService, CampaignService>();
+        services.AddSingleton<IArticlePlanner, ArticlePlanner>();
+        services.AddSingleton<IArticlePlanningService, ArticlePlanningService>();
         return services;
     }
 }

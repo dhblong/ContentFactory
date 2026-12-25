@@ -92,8 +92,11 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" MinWidth="260" />
                     <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
                 <StackPanel>
                     <TextBlock Style="{StaticResource FieldLabel}" Text="URL bắt đầu" />
                     <TextBox x:Name="StartUrlBox" Text="{Binding StartUrl, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEditSettings}"
@@ -103,7 +106,8 @@
                         </TextBox.InputBindings>
                     </TextBox>
                 </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Bottom">
+                <!-- Thông số crawl: dòng riêng, tự xuống dòng khi cửa sổ hẹp. -->
+                <WrapPanel Grid.Row="1" Grid.ColumnSpan="2" Orientation="Horizontal" Margin="0,4,0,0">
                     <StackPanel Margin="0,0,8,0">
                         <TextBlock Style="{StaticResource FieldLabel}" Text="Số trang tối đa" />
                         <TextBox Style="{StaticResource NumberBox}" Text="{Binding MaxPages}" AutomationProperties.Name="Số trang tối đa"
@@ -126,23 +130,22 @@
                     </StackPanel>
                     <CheckBox Content="Tuân thủ robots.txt" IsChecked="{Binding RespectRobots}" IsEnabled="{Binding CanEditSettings}"
                               VerticalAlignment="Bottom" Margin="0,0,0,6" />
-                </StackPanel>
-                <StackPanel Grid.Column="2" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Bottom">
+                </WrapPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="16,0,0,0" VerticalAlignment="Bottom">
                     <Button Style="{StaticResource PrimaryButton}" Command="{Binding StartCommand}" AutomationProperties.Name="Bắt đầu"
                             Visibility="{Binding IsRunning, Converter={StaticResource InverseBoolToVisibility}}">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE768;" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xF04B;" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
                             <TextBlock Text="Bắt đầu" Margin="8,0,0,0" />
                         </StackPanel>
                     </Button>
                     <Button Style="{StaticResource StateButton}" Content="Tạm dừng" Command="{Binding PauseCommand}" />
                     <Button Style="{StaticResource StateButton}" Content="Tiếp tục" Command="{Binding ResumeCommand}" />
-                    <Button Style="{StaticResource StateButton}" Content="Dừng" Command="{Binding StopCommand}"
-                            Foreground="{StaticResource DangerTextBrush}" />
-                    <ToggleButton IsChecked="{Binding ShowHistory}" Margin="8,0,0,0" Padding="12,6" AutomationProperties.Name="Lịch sử crawl"
+                    <Button Style="{StaticResource DangerStateButton}" Content="Dừng" Command="{Binding StopCommand}" />
+                    <ToggleButton IsChecked="{Binding ShowHistory}" Margin="0" Padding="12,6" MinHeight="34" AutomationProperties.Name="Lịch sử crawl"
                                   ToolTip="Các lần crawl đã lưu của website này">
                         <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE81C;" />
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xF1DA;" />
                             <TextBlock Text="Lịch sử" Margin="8,0,0,0" />
                         </StackPanel>
                     </ToggleButton>
@@ -237,7 +240,7 @@
             <DataGrid x:Name="ResultsGrid" ItemsSource="{Binding VisibleRows}" SelectedItem="{Binding SelectedRow}"
                       AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Extended" SelectionUnit="FullRow"
                       EnableRowVirtualization="True" EnableColumnVirtualization="True" CanUserSortColumns="True"
-                      HeadersVisibility="Column" GridLinesVisibility="Horizontal" RowHeight="36" SelectionChanged="OnResultsSelectionChanged"
+                      SelectionChanged="OnResultsSelectionChanged"
                       AutomationProperties.Name="Kết quả crawl"
                       Visibility="{Binding HasResults, Converter={StaticResource BoolToVisibility}}">
                 <DataGrid.Columns>
@@ -294,7 +297,7 @@
 
             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="420"
                         Visibility="{Binding HasResults, Converter={StaticResource InverseBoolToVisibility}}">
-                <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" FontSize="36" HorizontalAlignment="Center"
+                <TextBlock Style="{StaticResource Icon}" Text="&#xF002;" FontSize="36" HorizontalAlignment="Center"
                            Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
                 <TextBlock Style="{StaticResource SectionTitle}" Text="Crawl website" HorizontalAlignment="Center" Margin="0,12,0,6" />
                 <TextBlock Style="{StaticResource HintText}" TextAlignment="Center" TextWrapping="Wrap"
@@ -397,14 +400,14 @@
                     ToolTipService.ShowOnDisabled="True"
                     ToolTip="Lấy title của các trang đang chọn làm chủ đề cho một chiến dịch mới (cần kết nối cơ sở dữ liệu).">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xF067;" Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
                     <TextBlock Text="Tạo chiến dịch từ trang đã chọn" Margin="8,0,0,0" />
                 </StackPanel>
             </Button>
             <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Command="{Binding ExportCsvCommand}" Margin="0,0,8,0" AutomationProperties.Name="Xuất CSV"
                     ToolTip="Xuất các trang của tab đang xem">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE74E;" />
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xF0C7;" />
                     <TextBlock Text="Xuất CSV" Margin="8,0,0,0" />
                 </StackPanel>
             </Button>
@@ -443,7 +446,7 @@
                                     <Button Style="{StaticResource ToolbarButton}" Margin="4,0,0,0" Padding="8,4"
                                             Command="{Binding Data.DeleteRunCommand, Source={StaticResource Page}}" CommandParameter="{Binding}"
                                             AutomationProperties.Name="{Binding Title, StringFormat=Xóa lần crawl {0}}" ToolTip="Xóa lần crawl này">
-                                        <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" Foreground="{StaticResource DangerTextBrush}" />
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xF2ED;" Foreground="{StaticResource DangerTextBrush}" />
                                     </Button>
                                 </StackPanel>
                             </Grid>

@@ -13,6 +13,10 @@ public static class DependencyInjection
         services.AddSingleton<IDataStore, DpapiTokenDataStore>();
         services.AddHttpClient(GoogleAuthorizationService.HttpClientName);
         services.AddSingleton<IGoogleAuthorizationService, GoogleAuthorizationService>();
+        services.AddSingleton(sp => new GoogleAdsThrottle(sp.GetRequiredService<TimeProvider>()));
+        services.AddSingleton<IGoogleAdsAccountSettings, GoogleAdsAccountSettings>();
+        services.AddSingleton<IGoogleKeywordPlanner, GoogleKeywordPlanner>();
+        services.AddSingleton<IGoogleSearchConsole, GoogleSearchConsole>();
         return services;
     }
 }

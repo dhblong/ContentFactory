@@ -1,6 +1,8 @@
-using ContentFactory.Persistence.Abstractions;
+using ContentFactory.Ai;
 using ContentFactory.BuildingBlocks.Results;
 using ContentFactory.Campaigns.Application.Contracts;
+using ContentFactory.Keywords.Application;
+using ContentFactory.Persistence.Abstractions;
 using ContentFactory.Shell.Wpf.Startup;
 using ContentFactory.Shell.Wpf.ViewModels;
 
@@ -15,8 +17,8 @@ public sealed class CampaignListViewModelTests
 
     public CampaignListViewModelTests()
     {
-        _editor = new CampaignEditorViewModel(_service, _dialogs);
-        _list = new CampaignListViewModel(_service, _editor, _dialogs);
+        _editor = EditorVm.Create(_service, _dialogs);
+        _list = new CampaignListViewModel(_service, _editor, _dialogs, EditorVm.NoWriting());
     }
 
     [Fact]
@@ -401,7 +403,7 @@ public sealed class CampaignListViewModelTests
     [Fact]
     public async Task Leaving_settings_without_saving_does_not_reconnect()
     {
-        var migrator = new ScriptedMigrator(ScriptedMigrator.NotConfigured);
+        var migrator = new ScriptedMigrator(Result.Success());
         var main = Main(migrator);
         await main.InitializeAsync();
 
@@ -409,7 +411,7 @@ public sealed class CampaignListViewModelTests
         main.ShowCampaignsCommand.Execute(null);
 
         Assert.Equal(1, migrator.Calls);
-        Assert.False(main.IsDatabaseReady);
+        Assert.True(main.IsDatabaseReady);
         Assert.Equal(AppPage.Campaigns, main.Page);
         Assert.Null(main.Settings);
     }
@@ -476,7 +478,7 @@ public sealed class CampaignListViewModelTests
     {
         var main = Main(new ScriptedMigrator(Result.Success()));
 
-        Assert.Equal(["Prompt", "Sinh nội dung", "Xuất bản"], main.ComingSoon.Select(n => n.Title));
+        Assert.Equal(["Prompt", "Xuất bản"], main.ComingSoon.Select(n => n.Title));
     }
 
     /// <summary>Each call takes the next step; a step with a gate blocks until it is set.</summary>
@@ -494,11 +496,98 @@ public sealed class CampaignListViewModelTests
         }
     }
 
+    private readonly FakeKeywordService _keywords = new();
+
     private MainViewModel Main(IDatabaseMigrator migrator) =>
-        new(_list, CrawlerVm.Create(new FakeCrawler(), _service, _dialogs), new DatabaseStartup(migrator, new FakeSettingsService()), NewSettings);
+        new(_list, CrawlerVm.Create(new FakeCrawler(), _service, _dialogs), new KeywordsViewModel(_keywords, _dialogs),
+            new WritingStylesViewModel(new FakeWritingStyleService(), _dialogs),
+            new DatabaseStartup(migrator, new FakeSettingsService()), NewSettings);
+
+    [Fact]
+    public async Task Database_ready_loads_the_keyword_bank()
+    {
+        _keywords.Add("đèn ngủ", 100);
+        var main = Main(new ScriptedMigrator(Result.Success()));
+
+        await main.InitializeAsync();
+
+        Assert.Single(main.Keywords.Rows);
+    }
+
+    [Fact]
+    public async Task Without_a_database_the_app_is_locked_to_database_settings()
+    {
+        _keywords.Add("đèn ngủ", 100);
+        var main = Main(new ScriptedMigrator(ScriptedMigrator.NotConfigured));
+
+        await main.InitializeAsync();
+
+        Assert.True(main.IsLocked);
+        Assert.Equal(AppPage.Settings, main.Page);
+        Assert.Equal(SettingsViewModel.DatabaseTab, main.Settings!.SelectedTab);
+        Assert.False(main.ShowCampaignsCommand.CanExecute(null));
+        Assert.False(main.ShowKeywordsCommand.CanExecute(null));
+        Assert.False(main.ShowCrawlerCommand.CanExecute(null));
+
+        // Kể cả khi gọi thẳng (không qua nút) cũng không rời được Cài đặt, và tab khác không mở được.
+        main.ShowKeywordsCommand.Execute(null);
+        main.ShowSettingsCommand.Execute(SettingsViewModel.AiTab);
+        main.Settings!.SelectedTab = SettingsViewModel.GoogleServicesTab;
+
+        Assert.Equal(AppPage.Settings, main.Page);
+        Assert.Equal(SettingsViewModel.DatabaseTab, main.Settings.SelectedTab);
+        Assert.False(main.Settings.CanOpenOtherTabs);
+        Assert.Empty(main.Keywords.Rows);
+    }
+
+    [Fact]
+    public async Task Connecting_from_settings_unlocks_the_app()
+    {
+        var main = Main(new ScriptedMigrator(ScriptedMigrator.NotConfigured, Result.Success()));
+        await main.InitializeAsync();
+        Assert.True(main.Settings!.IsDatabaseOnly);
+
+        main.Settings.Database.SaveCommand.Execute(null);
+        await main.Connection;
+
+        Assert.False(main.IsLocked);
+        Assert.True(main.Settings.CanOpenOtherTabs);
+        Assert.True(main.ShowKeywordsCommand.CanExecute(null));
+        main.ShowKeywordsCommand.Execute(null);
+        Assert.Equal(AppPage.Keywords, main.Page);
+    }
+
+    [Fact]
+    public async Task Returning_to_keywords_rereads_the_enabled_ai_models()
+    {
+        var main = Main(new ScriptedMigrator(Result.Success()));
+        await main.InitializeAsync();
+        Assert.False(main.Keywords.HasAiModels);
+
+        _keywords.AiModels.Add(new("Claude", AiKind.Claude, "k", "claude-opus-5-5", "", true));
+        main.ShowSettingsCommand.Execute(SettingsViewModel.AiTab);
+        main.ShowKeywordsCommand.Execute(null);
+
+        Assert.True(main.Keywords.HasAiModels);
+    }
+
+    [Fact]
+    public async Task Keywords_page_opens_settings_on_the_requested_tab()
+    {
+        var main = Main(new ScriptedMigrator(Result.Success()));
+        await main.InitializeAsync();
+        main.ShowKeywordsCommand.Execute(null);
+
+        var opener = main.Keywords.SettingsOpener;
+        Assert.NotNull(opener);
+        opener(SettingsViewModel.AiTab);
+
+        Assert.Equal(AppPage.Settings, main.Page);
+        Assert.Equal(SettingsViewModel.AiTab, main.Settings!.SelectedTab);
+    }
 
     private static SettingsViewModel NewSettings() =>
-        new(new DatabaseSettingsViewModel(new FakeSettingsService()), new AiSettingsViewModel(new FakeAiSettingsService()));
+        new(new DatabaseSettingsViewModel(new FakeSettingsService()), new AiSettingsViewModel(new FakeAiSettingsService(), new FakeDialogService()));
 
     [Fact]
     public void Every_enum_value_has_a_vietnamese_display_name()

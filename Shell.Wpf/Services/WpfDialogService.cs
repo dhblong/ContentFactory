@@ -1,21 +1,50 @@
 using System.Windows;
 using Microsoft.Win32;
+using ContentFactory.Shell.Wpf.Views;
 
 namespace ContentFactory.Shell.Wpf.Services;
 
 public sealed class WpfDialogService : IDialogService
 {
-    private const string Caption = "ContentFactory";
+    private readonly WpfToastService _toasts;
 
-    public bool Confirm(string message) =>
-        MessageBox.Show(message, Caption, MessageBoxButton.YesNo, MessageBoxImage.Question) == MessageBoxResult.Yes;
+    public WpfDialogService(WpfToastService toasts)
+    {
+        _toasts = toasts;
+    }
 
-    public void ShowError(string message) =>
-        MessageBox.Show(message, Caption, MessageBoxButton.OK, MessageBoxImage.Error);
+    public bool Confirm(string message)
+    {
+        var dialog = new ConfirmDialog(message);
+        if (Application.Current?.MainWindow is { IsVisible: true } owner)
+        {
+            dialog.Owner = owner;
+        }
+        else
+        {
+            dialog.WindowStartupLocation = WindowStartupLocation.CenterScreen;
+        }
+
+        return dialog.ShowDialog() == true;
+    }
+
+    public void ShowError(string message) => _toasts.ShowError(message);
 
     public string? PickTextFile()
     {
         var dialog = new OpenFileDialog { Filter = "Tệp văn bản (*.txt)|*.txt", CheckFileExists = true };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    public string? PickKeywordFile()
+    {
+        var dialog = new OpenFileDialog { Filter = "Tệp từ khóa (*.txt;*.csv)|*.txt;*.csv", CheckFileExists = true };
+        return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    public string? PickArticleFile()
+    {
+        var dialog = new OpenFileDialog { Filter = "Bài viết (*.txt;*.md;*.html;*.htm;*.docx)|*.txt;*.md;*.html;*.htm;*.docx", CheckFileExists = true };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
     }
 
@@ -28,6 +57,26 @@ public sealed class WpfDialogService : IDialogService
             Title = "Chọn OAuth client JSON loại Desktop app",
         };
         return dialog.ShowDialog() == true ? dialog.FileName : null;
+    }
+
+    public string? PickFolder()
+    {
+        var dialog = new OpenFolderDialog { Title = "Chọn thư mục để lưu prompt" };
+        return dialog.ShowDialog() == true ? dialog.FolderName : null;
+    }
+
+    public bool CopyText(string text)
+    {
+        try
+        {
+            Clipboard.SetText(text);
+            return true;
+        }
+        catch (System.Runtime.InteropServices.ExternalException)
+        {
+            ShowError("Chưa chép được vì ứng dụng khác đang dùng bộ nhớ tạm. Hãy thử lại.");
+            return false;
+        }
     }
 
     public string? PickSaveCsvFile(string suggestedName)

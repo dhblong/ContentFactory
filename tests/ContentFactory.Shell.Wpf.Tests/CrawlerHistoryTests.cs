@@ -15,11 +15,12 @@ public sealed class CrawlerHistoryTests
     private readonly FakeSeoHistory _seo = new();
     private readonly FakeAuditor _auditor = new();
     private readonly FakePageFetcher _fetcher = new();
+    private readonly FakeKeywordService _keywords = new();
     private readonly CrawlerViewModel _vm;
 
     public CrawlerHistoryTests()
     {
-        _vm = CrawlerVm.Create(_crawler, new FakeCampaignService(), _dialogs, _crawls, _seo, _auditor, _fetcher);
+        _vm = CrawlerVm.Create(_crawler, new FakeCampaignService(), _dialogs, _crawls, _seo, _auditor, _fetcher, _keywords);
         _vm.StartUrl = "https://a.com/";
         _vm.CanUseDatabase = true;
     }
@@ -56,6 +57,43 @@ public sealed class CrawlerHistoryTests
 
         Assert.Equal("đèn ngủ", _auditor.KeywordsUsed["/"]);
         Assert.Null(_auditor.KeywordsUsed["/a"]);
+    }
+
+    [Fact]
+    public async Task Crawl_scores_with_lsi_from_lookup()
+    {
+        _seo.Keywords["a.com"] = new() { [Hash("/")] = "Đèn  Ngủ" };
+        _keywords.Lsi["đèn ngủ"] = ["gỗ óc chó", "ánh sáng vàng"];
+        _crawler.Pages.AddRange([FakeCrawler.Page("/"), FakeCrawler.Page("/a")]);
+
+        await Start();
+
+        Assert.Equal(["gỗ óc chó", "ánh sáng vàng"], _auditor.LsiUsed["/"]);
+        Assert.Empty(_auditor.LsiUsed["/a"]!);
+    }
+
+    [Fact]
+    public async Task Crawl_still_scores_when_the_keyword_bank_fails()
+    {
+        _seo.Keywords["a.com"] = new() { [Hash("/")] = "đèn ngủ" };
+        _keywords.LsiLoadError = new InvalidOperationException("db down");
+        _crawler.Pages.Add(FakeCrawler.Page("/"));
+
+        await Start();
+
+        Assert.Empty(_auditor.LsiUsed["/"]!);
+        Assert.Equal("Hoàn tất", _vm.StatusText);
+    }
+
+    [Fact]
+    public async Task Without_a_database_the_keyword_bank_is_not_read()
+    {
+        _vm.CanUseDatabase = false;
+        _crawler.Pages.Add(FakeCrawler.Page("/"));
+
+        await Start();
+
+        Assert.Equal(0, _keywords.LsiLoads);
     }
 
     [Fact]
@@ -307,12 +345,14 @@ public sealed class CrawlerHistoryTests
         var runId = Assert.Single(_crawls.Runs.Keys);
         _vm.SelectedRow = Row("/");
         _vm.SelectedRow.KeywordInput = " đèn ngủ ";
+        _keywords.Lsi["đèn ngủ"] = ["gỗ óc chó"];
         _auditor.Scores["/"] = 95;
 
         await _vm.RescoreCommand.ExecuteAsync(null);
 
         Assert.Equal([new Uri("https://a.com/")], _fetcher.Fetched);
         Assert.Equal("đèn ngủ", _auditor.KeywordsUsed["/"]);
+        Assert.Equal(["gỗ óc chó"], _auditor.LsiUsed["/"]);
         Assert.Equal(95, Row("/").Score);
         Assert.Equal("đèn ngủ", _seo.Keywords["a.com"][Hash("/")]);
         var (source, audit) = Assert.Single(_seo.Replaced);

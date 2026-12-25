@@ -18,6 +18,8 @@ public sealed class CampaignStatusTests
         [(CampaignStatus.Running, Action.Pause)] = CampaignStatus.Paused,
         [(CampaignStatus.Paused, Action.Resume)] = CampaignStatus.Running,
         [(CampaignStatus.Running, Action.Complete)] = CampaignStatus.Completed,
+        [(CampaignStatus.Paused, Action.BackToDraft)] = CampaignStatus.Draft,
+        [(CampaignStatus.Completed, Action.BackToDraft)] = CampaignStatus.Draft,
         [(CampaignStatus.Draft, Action.Cancel)] = CampaignStatus.Cancelled,
         [(CampaignStatus.Ready, Action.Cancel)] = CampaignStatus.Cancelled,
         [(CampaignStatus.Running, Action.Cancel)] = CampaignStatus.Cancelled,

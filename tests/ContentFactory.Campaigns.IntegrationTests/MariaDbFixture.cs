@@ -1,3 +1,4 @@
+using ContentFactory.Ai;
 using ContentFactory.Campaigns.Infrastructure;
 using ContentFactory.Persistence.Abstractions;
 using ContentFactory.Persistence.MariaDb;
@@ -31,6 +32,7 @@ public sealed class MariaDbFixture : IDisposable
             .AddSingleton(TimeProvider.System)
             .AddMariaDbPersistence()
             .AddCampaignsModule(configuration)
+            .AddSingleton<IEnabledAiModels, NoAiModels>()
             .BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
 
         var migrated = Services.GetRequiredService<IDatabaseMigrator>().Migrate();
@@ -51,4 +53,10 @@ public sealed class MariaDbFixture : IDisposable
     }
 
     public void Dispose() => Services?.Dispose();
+}
+
+/// <summary>Các test cơ sở dữ liệu không gọi AI; Shell mới cung cấp danh sách AI thật.</summary>
+internal sealed class NoAiModels : IEnabledAiModels
+{
+    public IReadOnlyList<AiModelChoice> ListEnabled() => [];
 }

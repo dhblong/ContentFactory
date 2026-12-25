@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Dapper" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Scripts\**\*.sql" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ContentFactory.Keywords.Tests" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\ContentFactory.Keywords.Application\ContentFactory.Keywords.Application.csproj" />
+    <ProjectReference Include="..\..\..\Shared\ContentFactory.Persistence.Abstractions\ContentFactory.Persistence.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

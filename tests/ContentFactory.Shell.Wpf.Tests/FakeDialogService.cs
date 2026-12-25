@@ -8,6 +8,8 @@ internal sealed class FakeDialogService : IDialogService
 
     public string? FileToPick { get; set; }
 
+    public string? KeywordFileToPick { get; set; }
+
     public string? GoogleOAuthClientFileToPick { get; set; }
 
     public string? SaveFileToPick { get; set; }
@@ -28,7 +30,25 @@ internal sealed class FakeDialogService : IDialogService
 
     public string? PickTextFile() => FileToPick;
 
+    public string? ArticleFileToPick { get; set; }
+
+    public string? PickArticleFile() => ArticleFileToPick;
+
+    public string? PickKeywordFile() => KeywordFileToPick;
+
     public string? PickGoogleOAuthClientFile() => GoogleOAuthClientFileToPick;
+
+    public string? FolderToPick { get; set; }
+
+    public string? CopiedText { get; private set; }
+
+    public string? PickFolder() => FolderToPick;
+
+    public bool CopyText(string text)
+    {
+        CopiedText = text;
+        return true;
+    }
 
     public string? PickSaveCsvFile(string suggestedName)
     {

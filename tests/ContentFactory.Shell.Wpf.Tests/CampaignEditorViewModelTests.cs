@@ -13,7 +13,7 @@ public sealed class CampaignEditorViewModelTests
 
     public CampaignEditorViewModelTests()
     {
-        _editor = new CampaignEditorViewModel(_service, _dialogs);
+        _editor = EditorVm.Create(_service, _dialogs);
     }
 
     [Fact]

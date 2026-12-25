@@ -1,8 +1,5 @@
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Diagnostics;
-using System.Globalization;
-using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Google.Apis.Auth.OAuth2;
@@ -20,12 +17,12 @@ public sealed class GoogleAuthorizationService(IDataStore tokenStore, IHttpClien
     public const string GoogleAdsScope = "https://www.googleapis.com/auth/adwords";
     public const string SearchConsoleScope = "https://www.googleapis.com/auth/webmasters.readonly";
     public const string MerchantScope = "https://www.googleapis.com/auth/content";
-    private const string UserKey = "google-user";
-    private const string ClientKey = "desktop-client";
+    private const string UserKey = GoogleApiClient.UserKey;
+    private const string ClientKey = GoogleApiClient.ClientKey;
     private const string UserInfoUrl = "https://openidconnect.googleapis.com/v1/userinfo";
     private const string RevokeUrl = "https://oauth2.googleapis.com/revoke";
 
-    private static readonly string[] Scopes = ["openid", "email", "profile", SearchConsoleScope, GoogleAdsScope, MerchantScope];
+    private static readonly string[] Scopes = GoogleApiClient.Scopes;
 
     public async Task<GoogleOAuthClientInfo?> GetClientConfigurationAsync(CancellationToken ct)
     {
@@ -99,8 +96,19 @@ public sealed class GoogleAuthorizationService(IDataStore tokenStore, IHttpClien
             Scopes = Scopes,
             DataStore = tokenStore,
         };
-        var credential = await GoogleWebAuthorizationBroker.AuthorizeAsync(
-            initializer, Scopes, UserKey, usePkce: true, ct, tokenStore, new WindowsCodeReceiver());
+        UserCredential credential;
+        try
+        {
+            credential = await GoogleWebAuthorizationBroker.AuthorizeAsync(
+                initializer, Scopes, UserKey, usePkce: true, ct, tokenStore, new BrowserCodeReceiver());
+        }
+        catch (NotSupportedException ex)
+        {
+            throw new InvalidOperationException(
+                "Windows không mở được trình duyệt để đăng nhập Google. Hãy đặt Chrome, Edge hoặc Firefox làm trình duyệt mặc định rồi thử lại.",
+                ex);
+        }
+
         var account = await ReadAccountAsync(credential, ct);
         return new(true, account, "Đã đăng nhập Google; phiên sẽ được khôi phục tự động khi mở lại ứng dụng.");
     }
@@ -119,141 +127,52 @@ public sealed class GoogleAuthorizationService(IDataStore tokenStore, IHttpClien
         }
 
         var credential = CreateCredential(config, token);
-        var accessToken = await credential.GetAccessTokenForRequestAsync(null, ct);
-        var results = new List<GoogleServiceCheckResult>(3)
+        string accessToken;
+        try
         {
-            await CheckApiAsync("Search Console", "https://www.googleapis.com/webmasters/v3/sites", accessToken, "siteEntry", ct),
-        };
+            accessToken = await credential.GetAccessTokenForRequestAsync(null, ct);
+        }
+        catch (TokenResponseException ex) when (ex.Error?.Error == "invalid_grant")
+        {
+            await tokenStore.DeleteAsync<TokenResponse>(UserKey);
+            return AllFailed("Phiên Google đã hết hiệu lực. Hãy đăng nhập Google lại.");
+        }
+        catch (Exception ex) when (ex is TokenResponseException or HttpRequestException or IOException
+            || (ex is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            return AllFailed($"Không làm mới được phiên Google: {ex.Message}");
+        }
 
-        results.Add(await CheckApiAsync(
-            "Google Ads", "https://googleads.googleapis.com/v26/customers:listAccessibleCustomers",
-            accessToken, "resourceNames", ct));
-
-        results.Add(await CheckApiAsync(
-            "Merchant Center", "https://merchantapi.googleapis.com/accounts/v1/accounts?pageSize=1",
-            accessToken, "accounts", ct));
-        return results;
+        // Google's consent screen lets the user untick individual scopes; check what was actually granted.
+        var granted = (credential.Token.Scope ?? string.Empty).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        return
+        [
+            await CheckApiAsync("Search Console", SearchConsoleScope,
+                "https://www.googleapis.com/webmasters/v3/sites", accessToken, "siteEntry", granted, ct),
+            await CheckApiAsync("Google Ads", GoogleAdsScope,
+                "https://googleads.googleapis.com/v26/customers:listAccessibleCustomers", accessToken, "resourceNames", granted, ct),
+            await CheckApiAsync("Merchant Center", MerchantScope,
+                "https://merchantapi.googleapis.com/accounts/v1/accounts?pageSize=1", accessToken, "accounts", granted, ct),
+        ];
     }
 
-    public async Task<IReadOnlyList<GoogleKeywordIdea>> GetKeywordIdeasAsync(GoogleKeywordIdeaRequest request, CancellationToken ct)
-    {
-        var customerId = new string(request.CustomerId.Where(char.IsDigit).ToArray());
-        if (customerId.Length != 10)
-        {
-            throw new ArgumentException("Mã tài khoản Google Ads phải gồm 10 chữ số.", nameof(request));
-        }
-
-        var keywords = request.SeedKeywords.Select(keyword => keyword.Trim()).Where(keyword => keyword.Length > 0)
-            .Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
-        var url = string.IsNullOrWhiteSpace(request.Url) ? null : request.Url.Trim();
-        if (keywords.Length > 20 || (keywords.Length == 0 && url is null))
-        {
-            throw new ArgumentException("Nhập từ 1 đến 20 từ khóa gốc hoặc cung cấp URL website.", nameof(request));
-        }
-
-        if (url is not null
-            && (!Uri.TryCreate(url, UriKind.Absolute, out var seedUri)
-                || seedUri.Scheme is not ("http" or "https")))
-        {
-            throw new ArgumentException("URL phải bắt đầu bằng http:// hoặc https://.", nameof(request));
-        }
-
-        if (string.IsNullOrWhiteSpace(request.LanguageId) || string.IsNullOrWhiteSpace(request.GeoTargetId)
-            || !request.LanguageId.All(char.IsDigit) || !request.GeoTargetId.All(char.IsDigit))
-        {
-            throw new ArgumentException("Mã ngôn ngữ và mã khu vực chỉ được chứa chữ số.", nameof(request));
-        }
-
-        var config = await tokenStore.GetAsync<DesktopClientConfiguration>(ClientKey);
-        var token = await tokenStore.GetAsync<TokenResponse>(UserKey);
-        if (config is null || token?.RefreshToken is null)
-        {
-            throw new InvalidOperationException("Hãy đăng nhập Google trước khi lấy gợi ý từ khóa.");
-        }
-
-        var credential = CreateCredential(config, token);
-        var accessToken = await credential.GetAccessTokenForRequestAsync(null, ct);
-        object seed = url is not null && keywords.Length > 0
-            ? new { keywordAndUrlSeed = new { keywords, url } }
-            : url is not null
-                ? new { urlSeed = new { url } }
-                : new { keywordSeed = new { keywords } };
-        var payload = new Dictionary<string, object>
-        {
-            ["language"] = $"languageConstants/{request.LanguageId.Trim()}",
-            ["geoTargetConstants"] = new[] { $"geoTargetConstants/{request.GeoTargetId.Trim()}" },
-            ["includeAdultKeywords"] = false,
-            ["keywordPlanNetwork"] = "GOOGLE_SEARCH",
-            ["pageSize"] = 100,
-        };
-        foreach (var property in JsonSerializer.SerializeToElement(seed).EnumerateObject())
-        {
-            payload[property.Name] = property.Value.Clone();
-        }
-
-        using var apiRequest = new HttpRequestMessage(HttpMethod.Post,
-            $"https://googleads.googleapis.com/v26/customers/{customerId}:generateKeywordIdeas");
-        apiRequest.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
-        if (!string.IsNullOrWhiteSpace(request.LoginCustomerId))
-        {
-            var loginCustomerId = new string(request.LoginCustomerId.Where(char.IsDigit).ToArray());
-            if (loginCustomerId.Length != 10)
-            {
-                throw new ArgumentException("Mã tài khoản quản lý phải gồm 10 chữ số.", nameof(request));
-            }
-
-            apiRequest.Headers.TryAddWithoutValidation("login-customer-id", loginCustomerId);
-        }
-
-        apiRequest.Content = new StringContent(JsonSerializer.Serialize(payload), Encoding.UTF8, "application/json");
-        using var response = await clients.CreateClient(HttpClientName).SendAsync(apiRequest, ct);
-        var body = await response.Content.ReadAsStringAsync(ct);
-        if (!response.IsSuccessStatusCode)
-        {
-            throw new HttpRequestException($"Google Ads từ chối yêu cầu (HTTP {(int)response.StatusCode}): {ExtractApiError(body)}");
-        }
-
-        using var document = JsonDocument.Parse(body);
-        if (!document.RootElement.TryGetProperty("results", out var results) || results.ValueKind != JsonValueKind.Array)
-        {
-            return [];
-        }
-
-        return results.EnumerateArray().Select(result =>
-        {
-            var metrics = result.TryGetProperty("keywordIdeaMetrics", out var metricsElement) ? metricsElement : default;
-            return new GoogleKeywordIdea(
-                result.TryGetProperty("text", out var text) ? text.GetString() ?? string.Empty : string.Empty,
-                ReadInt64(metrics, "avgMonthlySearches"),
-                metrics.ValueKind == JsonValueKind.Object && metrics.TryGetProperty("competition", out var competition)
-                    ? competition.GetString() ?? "UNKNOWN" : "UNKNOWN",
-                ReadInt32(metrics, "competitionIndex"),
-                MicrosToCurrency(metrics, "lowTopOfPageBidMicros"),
-                MicrosToCurrency(metrics, "highTopOfPageBidMicros"));
-        }).ToArray();
-    }
-
-    private static long? ReadInt64(JsonElement element, string propertyName) =>
-        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(propertyName, out var value)
-            ? value.ValueKind == JsonValueKind.String && long.TryParse(value.GetString(), CultureInfo.InvariantCulture, out var parsedString)
-                ? parsedString : value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var parsedNumber) ? parsedNumber : null
-            : null;
-
-    private static int? ReadInt32(JsonElement element, string propertyName)
-    {
-        var value = ReadInt64(element, propertyName);
-        return value is >= int.MinValue and <= int.MaxValue ? (int)value.Value : null;
-    }
-
-    private static decimal? MicrosToCurrency(JsonElement element, string propertyName)
-    {
-        var value = ReadInt64(element, propertyName);
-        return value is null ? null : value.Value / 1_000_000m;
-    }
+    private static GoogleServiceCheckResult[] AllFailed(string message) =>
+    [
+        new("Search Console", false, message),
+        new("Google Ads", false, message),
+        new("Merchant Center", false, message),
+    ];
 
     private async Task<GoogleServiceCheckResult> CheckApiAsync(
-        string service, string url, string accessToken, string resultArrayName, CancellationToken ct)
+        string service, string scope, string url, string accessToken, string resultArrayName,
+        IReadOnlyCollection<string> grantedScopes, CancellationToken ct)
     {
+        if (grantedScopes.Count > 0 && !grantedScopes.Contains(scope))
+        {
+            return new(service, false,
+                "Tài khoản chưa cấp quyền cho dịch vụ này. Hãy ngắt kết nối, đăng nhập lại và tích chọn quyền " + service + ".");
+        }
+
         try
         {
             using var request = new HttpRequestMessage(HttpMethod.Get, url);
@@ -262,7 +181,7 @@ public sealed class GoogleAuthorizationService(IDataStore tokenStore, IHttpClien
             var body = await response.Content.ReadAsStringAsync(ct);
             if (!response.IsSuccessStatusCode)
             {
-                return new(service, false, $"HTTP {(int)response.StatusCode}: {ExtractApiError(body)}");
+                return new(service, false, $"HTTP {(int)response.StatusCode}: {GoogleApiClient.ExtractApiError(body)}");
             }
 
             using var document = JsonDocument.Parse(body);
@@ -271,30 +190,14 @@ public sealed class GoogleAuthorizationService(IDataStore tokenStore, IHttpClien
                 : 0;
             return new(service, true, $"Kết nối thành công; Google trả về {count} mục.");
         }
+        catch (TaskCanceledException) when (!ct.IsCancellationRequested)
+        {
+            return new(service, false, "Hết thời gian chờ phản hồi từ Google.");
+        }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or IOException)
         {
             return new(service, false, ex.Message);
         }
-    }
-
-    private static string ExtractApiError(string body)
-    {
-        try
-        {
-            using var document = JsonDocument.Parse(body);
-            if (document.RootElement.TryGetProperty("error", out var error)
-                && error.TryGetProperty("message", out var message)
-                && message.GetString() is { Length: > 0 } text)
-            {
-                return text;
-            }
-        }
-        catch (JsonException)
-        {
-            // Keep a short response excerpt when the server does not return JSON.
-        }
-
-        return string.IsNullOrWhiteSpace(body) ? "Google từ chối yêu cầu." : body[..Math.Min(body.Length, 240)];
     }
 
     public async Task DisconnectAsync(CancellationToken ct)
@@ -314,16 +217,8 @@ public sealed class GoogleAuthorizationService(IDataStore tokenStore, IHttpClien
         }
     }
 
-    private UserCredential CreateCredential(DesktopClientConfiguration config, TokenResponse token)
-    {
-        var flow = new GoogleAuthorizationCodeFlow(new GoogleAuthorizationCodeFlow.Initializer
-        {
-            ClientSecrets = new ClientSecrets { ClientId = config.ClientId, ClientSecret = config.ClientSecret },
-            Scopes = Scopes,
-            DataStore = tokenStore,
-        });
-        return new UserCredential(flow, UserKey, token);
-    }
+    private UserCredential CreateCredential(DesktopClientConfiguration config, TokenResponse token) =>
+        GoogleApiClient.CreateCredential(tokenStore, config, token);
 
     private async Task<GoogleConnection> ReadAccountAsync(UserCredential credential, CancellationToken ct)
     {
@@ -341,45 +236,6 @@ public sealed class GoogleAuthorizationService(IDataStore tokenStore, IHttpClien
         [property: JsonPropertyName("email")] string? Email,
         [property: JsonPropertyName("name")] string? Name);
 
-    private sealed record DesktopClientConfiguration(string FileName, string ProjectId, string ClientId, string ClientSecret);
-
-    private sealed class WindowsCodeReceiver : ICodeReceiver
-    {
-        private readonly LocalServerCodeReceiver _receiver = new();
-
-        public string RedirectUri => _receiver.RedirectUri;
-
-        public Task<AuthorizationCodeResponseUrl> ReceiveCodeAsync(AuthorizationCodeRequestUrl url, CancellationToken taskCancellationToken)
-        {
-            try
-            {
-                Process.Start(new ProcessStartInfo
-                {
-                    FileName = url.ToString(),
-                    UseShellExecute = true,
-                });
-            }
-            catch (Exception directLaunchError) when (directLaunchError is InvalidOperationException or System.ComponentModel.Win32Exception)
-            {
-                try
-                {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = "explorer.exe",
-                        Arguments = $"\"{url}\"",
-                        UseShellExecute = false,
-                        CreateNoWindow = true,
-                    });
-                }
-                catch (Exception explorerLaunchError) when (explorerLaunchError is InvalidOperationException or System.ComponentModel.Win32Exception)
-                {
-                    throw new InvalidOperationException(
-                        "Windows không mở được đường dẫn đăng nhập. Hãy đặt Chrome, Edge hoặc Firefox làm trình duyệt mặc định rồi thử lại.",
-                        new AggregateException(directLaunchError, explorerLaunchError));
-                }
-            }
-
-            return _receiver.ReceiveCodeAsync(url, taskCancellationToken);
-        }
-    }
+    // Giữ là kiểu lồng ở đây: kho token dùng tên đầy đủ của kiểu làm khóa, đổi chỗ sẽ mất cấu hình đã lưu.
+    internal sealed record DesktopClientConfiguration(string FileName, string ProjectId, string ClientId, string ClientSecret);
 }

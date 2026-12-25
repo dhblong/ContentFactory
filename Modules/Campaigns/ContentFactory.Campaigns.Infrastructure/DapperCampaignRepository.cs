@@ -1,5 +1,7 @@
 using System.Data.Common;
 using System.Text;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 using ContentFactory.BuildingBlocks.Results;
 using ContentFactory.Campaigns.Application;
 using ContentFactory.Campaigns.Application.Contracts;
@@ -13,9 +15,11 @@ internal sealed class DapperCampaignRepository(IDbConnectionFactory connections)
 {
     private const int TopicBatchSize = 1000;
 
+    private static readonly JsonSerializerOptions PlanJson = new() { Converters = { new JsonStringEnumConverter() } };
+
     private const string SelectColumns =
         "id AS Id, name AS Name, goal AS Goal, content_type AS ContentType, language AS Language, tone AS Tone, " +
-        "variants_per_topic AS VariantsPerTopic, status AS Status, created_at AS CreatedAt, updated_at AS UpdatedAt, version AS Version";
+        "variants_per_topic AS VariantsPerTopic, writing_style_id AS WritingStyleId, status AS Status, created_at AS CreatedAt, updated_at AS UpdatedAt, version AS Version";
 
     public async Task<Campaign?> GetAsync(Guid id, CancellationToken ct)
     {
@@ -28,15 +32,15 @@ internal sealed class DapperCampaignRepository(IDbConnectionFactory connections)
         }
 
         var topics = await connection.QueryAsync<TopicRow>(new CommandDefinition(
-            "SELECT id AS Id, text AS Text, position AS Position FROM campaign_topics WHERE campaign_id = @id ORDER BY position",
+            "SELECT id AS Id, text AS Text, position AS Position, plan_json AS PlanJson FROM campaign_topics WHERE campaign_id = @id ORDER BY position",
             new { id },
             cancellationToken: ct));
 
         return Campaign.Rehydrate(
             row.Id,
-            new CampaignDetails(row.Name, row.Goal, Enum.Parse<ContentType>(row.ContentType), row.Language, row.Tone, row.VariantsPerTopic),
+            new CampaignDetails(row.Name, row.Goal, Enum.Parse<ContentType>(row.ContentType), row.Language, row.Tone, row.VariantsPerTopic, row.WritingStyleId),
             Enum.Parse<CampaignStatus>(row.Status),
-            topics.Select(t => new CampaignTopic(t.Id, t.Text, t.Position)),
+            topics.Select(t => new CampaignTopic(t.Id, t.Text, t.Position, ReadPlan(t.PlanJson))),
             AsUtc(row.CreatedAt),
             AsUtc(row.UpdatedAt),
             row.Version);
@@ -65,6 +69,23 @@ internal sealed class DapperCampaignRepository(IDbConnectionFactory connections)
             AsUtc(r.UpdatedAt)))];
     }
 
+    public async Task<IReadOnlyList<UsedKeyword>> ListUsedKeywordsAsync(Guid exceptCampaignId, CancellationToken ct)
+    {
+        await using var connection = await connections.OpenConnectionAsync(ct);
+        var rows = await connection.QueryAsync<(string PlanJson, string Name)>(new CommandDefinition(
+            """
+            SELECT t.plan_json, c.name FROM campaign_topics t JOIN campaigns c ON c.id = t.campaign_id
+            WHERE t.plan_json IS NOT NULL AND c.id <> @exceptCampaignId AND c.status <> 'Cancelled'
+            """,
+            new { exceptCampaignId },
+            cancellationToken: ct));
+        return [.. rows.Select(r => (Keyword: ReadPlan(r.PlanJson)?.MainKeyword, r.Name)).Where(r => r.Keyword is not null).Select(r => new UsedKeyword(r.Keyword!, r.Name))];
+    }
+
+    private static ArticlePlan? ReadPlan(string? json) => json is null ? null : JsonSerializer.Deserialize<ArticlePlan>(json, PlanJson);
+
+    private static string? WritePlan(ArticlePlan? plan) => plan is null ? null : JsonSerializer.Serialize(plan, PlanJson);
+
     public async Task AddAsync(Campaign campaign, CancellationToken ct)
     {
         await using var connection = await connections.OpenConnectionAsync(ct);
@@ -72,8 +93,8 @@ internal sealed class DapperCampaignRepository(IDbConnectionFactory connections)
 
         await connection.ExecuteAsync(new CommandDefinition(
             """
-            INSERT INTO campaigns (id, name, goal, content_type, language, tone, variants_per_topic, status, created_at, updated_at, version)
-            VALUES (@Id, @Name, @Goal, @ContentType, @Language, @Tone, @VariantsPerTopic, @Status, @CreatedAt, @UpdatedAt, @Version)
+            INSERT INTO campaigns (id, name, goal, content_type, language, tone, variants_per_topic, writing_style_id, status, created_at, updated_at, version)
+            VALUES (@Id, @Name, @Goal, @ContentType, @Language, @Tone, @VariantsPerTopic, @WritingStyleId, @Status, @CreatedAt, @UpdatedAt, @Version)
             """,
             ToParameters(campaign, campaign.Version),
             transaction,
@@ -95,7 +116,7 @@ internal sealed class DapperCampaignRepository(IDbConnectionFactory connections)
             """
             UPDATE campaigns
             SET name = @Name, goal = @Goal, content_type = @ContentType, language = @Language, tone = @Tone,
-                variants_per_topic = @VariantsPerTopic, status = @Status, updated_at = @UpdatedAt, version = @Version
+                variants_per_topic = @VariantsPerTopic, writing_style_id = @WritingStyleId, status = @Status, updated_at = @UpdatedAt, version = @Version
             WHERE id = @Id AND version = @ExpectedVersion
             """,
             parameters,
@@ -123,11 +144,11 @@ internal sealed class DapperCampaignRepository(IDbConnectionFactory connections)
     // Writes only the difference so untouched topic rows (and anything referencing them later) stay in place.
     private static async Task SyncTopicsAsync(DbConnection connection, DbTransaction transaction, Campaign campaign, CancellationToken ct)
     {
-        var stored = (await connection.QueryAsync<StoredTopicRow>(new CommandDefinition(
-            "SELECT id AS Id, position AS Position FROM campaign_topics WHERE campaign_id = @Id",
+        var stored = (await connection.QueryAsync<TopicRow>(new CommandDefinition(
+            "SELECT id AS Id, text AS Text, position AS Position, plan_json AS PlanJson FROM campaign_topics WHERE campaign_id = @Id",
             new { campaign.Id },
             transaction,
-            cancellationToken: ct))).ToDictionary(t => t.Id, t => t.Position);
+            cancellationToken: ct))).ToDictionary(t => t.Id);
         var current = campaign.Topics.ToDictionary(t => t.Id);
 
         foreach (var batch in stored.Keys.Where(id => !current.ContainsKey(id)).Chunk(TopicBatchSize))
@@ -136,7 +157,7 @@ internal sealed class DapperCampaignRepository(IDbConnectionFactory connections)
                 "DELETE FROM campaign_topics WHERE id IN @Ids", new { Ids = batch }, transaction, cancellationToken: ct));
         }
 
-        foreach (var batch in campaign.Topics.Where(t => stored.TryGetValue(t.Id, out var position) && position != t.Position).Chunk(TopicBatchSize))
+        foreach (var batch in campaign.Topics.Where(t => stored.TryGetValue(t.Id, out var row) && row.Position != t.Position).Chunk(TopicBatchSize))
         {
             var sql = new StringBuilder("UPDATE campaign_topics SET position = CASE id");
             var parameters = new DynamicParameters();
@@ -152,6 +173,19 @@ internal sealed class DapperCampaignRepository(IDbConnectionFactory connections)
             await connection.ExecuteAsync(new CommandDefinition(sql.ToString(), parameters, transaction, cancellationToken: ct));
         }
 
+        foreach (var topic in campaign.Topics)
+        {
+            var planJson = WritePlan(topic.Plan);
+            if (stored.TryGetValue(topic.Id, out var row) && (row.Text != topic.Text || row.PlanJson != planJson))
+            {
+                await connection.ExecuteAsync(new CommandDefinition(
+                    "UPDATE campaign_topics SET text = @Text, plan_json = @planJson WHERE id = @Id",
+                    new { topic.Id, topic.Text, planJson },
+                    transaction,
+                    cancellationToken: ct));
+            }
+        }
+
         await InsertTopicsAsync(connection, transaction, campaign.Id, [.. campaign.Topics.Where(t => !stored.ContainsKey(t.Id))], ct);
     }
 
@@ -159,14 +193,15 @@ internal sealed class DapperCampaignRepository(IDbConnectionFactory connections)
     {
         foreach (var batch in topics.Chunk(TopicBatchSize))
         {
-            var sql = new StringBuilder("INSERT INTO campaign_topics (id, campaign_id, text, position) VALUES ");
+            var sql = new StringBuilder("INSERT INTO campaign_topics (id, campaign_id, text, position, plan_json) VALUES ");
             var parameters = new DynamicParameters();
             parameters.Add("CampaignId", campaignId);
             for (var i = 0; i < batch.Length; i++)
             {
-                sql.Append(i == 0 ? string.Empty : ", ").Append($"(@Id{i}, @CampaignId, @Text{i}, @Position{i})");
+                sql.Append(i == 0 ? string.Empty : ", ").Append($"(@Id{i}, @CampaignId, @Text{i}, @Position{i}, @Plan{i})");
                 parameters.Add($"Id{i}", batch[i].Id);
                 parameters.Add($"Text{i}", batch[i].Text);
+                parameters.Add($"Plan{i}", WritePlan(batch[i].Plan));
                 parameters.Add($"Position{i}", batch[i].Position);
             }
 
@@ -183,6 +218,7 @@ internal sealed class DapperCampaignRepository(IDbConnectionFactory connections)
         campaign.Language,
         campaign.Tone,
         campaign.VariantsPerTopic,
+        campaign.WritingStyleId,
         Status = campaign.Status.ToString(),
         CreatedAt = campaign.CreatedAt.UtcDateTime,
         UpdatedAt = campaign.UpdatedAt.UtcDateTime,
@@ -193,11 +229,9 @@ internal sealed class DapperCampaignRepository(IDbConnectionFactory connections)
 
     private sealed record CampaignRow(
         Guid Id, string Name, string? Goal, string ContentType, string Language, string? Tone,
-        int VariantsPerTopic, string Status, DateTime CreatedAt, DateTime UpdatedAt, int Version);
+        int VariantsPerTopic, Guid? WritingStyleId, string Status, DateTime CreatedAt, DateTime UpdatedAt, int Version);
 
-    private sealed record TopicRow(Guid Id, string Text, int Position);
-
-    private sealed record StoredTopicRow(Guid Id, int Position);
+    private sealed record TopicRow(Guid Id, string Text, int Position, string? PlanJson);
 
     private sealed record SummaryRow(
         Guid Id, string Name, string ContentType, string Status, long TopicCount, int VariantsPerTopic, DateTime UpdatedAt);

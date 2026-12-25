@@ -28,7 +28,7 @@ public sealed record RuleCheck(string Code, RuleResult Result, string Detail);
 /// </summary>
 public static partial class SeoRules
 {
-    public const int Version = 1;
+    public const int Version = 2;
 
     private const int IntroMinWords = 30;
     private const int LongParagraphWords = 150;
@@ -44,6 +44,7 @@ public static partial class SeoRules
         new("KW_IN_SUBHEADINGS", RuleGroup.Keyword, 4, "Từ khóa trong H2/H3"),
         new("KW_DENSITY", RuleGroup.Keyword, 5, "Mật độ từ khóa"),
         new("KW_IN_IMAGE_ALT", RuleGroup.Keyword, 2, "Từ khóa trong alt ảnh"),
+        new("KW_LSI_COVERAGE", RuleGroup.Keyword, 4, "Phủ từ khóa LSI"),
         new("TITLE_LENGTH", RuleGroup.Basic, 5, "Độ dài title"),
         new("META_LENGTH", RuleGroup.Basic, 5, "Độ dài meta description"),
         new("SINGLE_H1", RuleGroup.Basic, 5, "Một thẻ H1"),
@@ -65,8 +66,9 @@ public static partial class SeoRules
     /// <summary>
     /// Runs every rule, in <see cref="All"/> order. Without a keyword the keyword rules are not applicable; when the keyword
     /// was taken from the title, the two title rules are not applicable (they would pass by construction).
+    /// <paramref name="lsi"/> is the keyword's LSI list from the keyword bank; pass it only for a keyword the user chose.
     /// </summary>
-    public static IReadOnlyList<RuleCheck> Evaluate(PageFacts facts, string? keyword, bool keywordFromTitle)
+    public static IReadOnlyList<RuleCheck> Evaluate(PageFacts facts, string? keyword, bool keywordFromTitle, IReadOnlyList<string>? lsi = null)
     {
         var kw = string.IsNullOrWhiteSpace(keyword) ? null : keyword.Trim();
         var words = KeywordText.CountWords(facts.Content);
@@ -80,6 +82,7 @@ public static partial class SeoRules
             KeywordRule("KW_IN_SUBHEADINGS", kw, false, k => Found("KW_IN_SUBHEADINGS", facts.SubHeadings.Any(h => KeywordText.Contains(h, k)), "H2/H3")),
             KeywordRule("KW_DENSITY", kw, false, k => Density(facts, k, words)),
             KeywordRule("KW_IN_IMAGE_ALT", kw, false, k => ImageAltKeyword(facts, k)),
+            KeywordRule("KW_LSI_COVERAGE", kw, false, _ => LsiCoverage(facts, lsi)),
             TitleLength(facts),
             MetaLength(facts),
             SingleH1(facts),
@@ -126,6 +129,29 @@ public static partial class SeoRules
 
     private static RuleCheck Found(string code, bool found, string where) =>
         found ? new(code, RuleResult.Pass, $"Có từ khóa trong {where}.") : new(code, RuleResult.Fail, $"Không có từ khóa trong {where}.");
+
+    /// <summary>Pass from 50% of the LSI found in the content, Warn from 25%, else Fail; lists up to five missing.</summary>
+    private static RuleCheck LsiCoverage(PageFacts facts, IReadOnlyList<string>? lsi)
+    {
+        var terms = (lsi ?? []).Where(t => !string.IsNullOrWhiteSpace(t)).ToList();
+        if (terms.Count == 0)
+        {
+            return new("KW_LSI_COVERAGE", RuleResult.NotApplicable, "Từ khóa chưa có LSI trong kho.");
+        }
+
+        var missing = terms.Where(t => !KeywordText.Contains(facts.Content, t)).ToList();
+        var found = terms.Count - missing.Count;
+        var detail = $"{found}/{terms.Count} LSI";
+        if (missing.Count > 0)
+        {
+            detail += ": thiếu " + string.Join(", ", missing.Take(5)) + (missing.Count > 5 ? "…" : "");
+        }
+
+        var result = found * 2 >= terms.Count ? RuleResult.Pass
+            : found * 4 >= terms.Count ? RuleResult.Warn
+            : RuleResult.Fail;
+        return new("KW_LSI_COVERAGE", result, detail);
+    }
 
     private static RuleCheck InTitle(PageFacts facts, string keyword) => Found("KW_IN_TITLE", KeywordText.Contains(facts.Title, keyword), "title");
 

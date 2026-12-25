@@ -8,16 +8,6 @@ public sealed record GoogleConnectionStatus(bool IsConnected, GoogleConnection? 
 
 public sealed record GoogleServiceCheckResult(string Service, bool IsSuccess, string Message);
 
-public sealed record GoogleKeywordIdea(string Keyword, long? AverageMonthlySearches, string Competition, int? CompetitionIndex, decimal? LowTopOfPageBid, decimal? HighTopOfPageBid);
-
-public sealed record GoogleKeywordIdeaRequest(
-    string CustomerId,
-    IReadOnlyList<string> SeedKeywords,
-    string? Url,
-    string LanguageId,
-    string GeoTargetId,
-    string? LoginCustomerId = null);
-
 public interface IGoogleAuthorizationService
 {
     Task<GoogleOAuthClientInfo?> GetClientConfigurationAsync(CancellationToken ct);
@@ -29,8 +19,6 @@ public interface IGoogleAuthorizationService
     Task<GoogleConnectionStatus> ConnectAsync(CancellationToken ct);
 
     Task<IReadOnlyList<GoogleServiceCheckResult>> TestServicesAsync(CancellationToken ct);
-
-    Task<IReadOnlyList<GoogleKeywordIdea>> GetKeywordIdeasAsync(GoogleKeywordIdeaRequest request, CancellationToken ct);
 
     Task DisconnectAsync(CancellationToken ct);
 }

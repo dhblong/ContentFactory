@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ContentFactory.Campaigns.Application;
 using ContentFactory.Campaigns.Application.Contracts;
+using ContentFactory.ContentGeneration.Application;
 using ContentFactory.Shell.Wpf.Services;
 
 namespace ContentFactory.Shell.Wpf.ViewModels;
@@ -12,15 +13,18 @@ public sealed partial class CampaignListViewModel : ObservableObject
 {
     private readonly ICampaignService _service;
     private readonly IDialogService _dialogs;
+    private readonly IArticleWritingService _writing;
     private bool _suppressEditorLoad;
     private int _loadVersion;
 
-    public CampaignListViewModel(ICampaignService service, CampaignEditorViewModel editor, IDialogService dialogs)
+    public CampaignListViewModel(ICampaignService service, CampaignEditorViewModel editor, IDialogService dialogs, IArticleWritingService writing)
     {
+        _writing = writing;
         _service = service;
         _dialogs = dialogs;
         Editor = editor;
         Editor.Saved += (_, id) => RefreshAfterSaveCommand.Execute(id);
+        Editor.ChangedElsewhere += (_, _) => LoadCommand.Execute(null);
     }
 
     public CampaignEditorViewModel Editor { get; }
@@ -102,6 +106,11 @@ public sealed partial class CampaignListViewModel : ObservableObject
     /// <summary>Reloads the list and opens the given campaign, clearing search and filter so it is visible.</summary>
     public async Task OpenAsync(Guid id)
     {
+        if (!MayLeave(id))
+        {
+            return;
+        }
+
         SearchText = string.Empty;
         StateFilter = null;
         await LoadAsync();
@@ -110,6 +119,35 @@ public sealed partial class CampaignListViewModel : ObservableObject
         _suppressEditorLoad = false;
         await Editor.LoadAsync(id);
     }
+
+    /// <summary>Tạo chiến dịch nháp mang tên nhóm từ khóa rồi mở ngay tab Bài viết.</summary>
+    /// <returns>False khi người dùng dừng lại hoặc không tạo được.</returns>
+    public async Task<bool> CreateFromGroupAsync(string groupName)
+    {
+        if (!MayLeave(null)
+            || (Items.Any(i => string.Equals(i.Name, groupName, StringComparison.OrdinalIgnoreCase))
+                && !_dialogs.Confirm($"Đã có chiến dịch \"{groupName}\". Tạo thêm một chiến dịch cùng tên?")))
+        {
+            return false;
+        }
+
+        var created = await _service.CreateAsync(new CampaignDetailsInput(groupName, null, CampaignContentType.Seo, "vi", null, 1), CancellationToken.None);
+        if (created.IsFailure)
+        {
+            _dialogs.ShowError(created.Error.Message);
+            return false;
+        }
+
+        Editor.Plan.Reset();
+        await OpenAsync(created.Value.Id);
+        Editor.SelectedTab = CampaignEditorViewModel.ArticlesTab;
+        await Editor.TabLoad;
+        return true;
+    }
+
+    /// <summary>Kết quả chia bài tốn tiền AI nên phải hỏi trước khi mở chiến dịch khác.</summary>
+    private bool MayLeave(Guid? next) =>
+        !Editor.Plan.HasUnsavedWork || Editor.CampaignId == next || _dialogs.Confirm("Bỏ kết quả chia bài chưa lưu của chiến dịch đang mở?");
 
     /// <summary>Closes the open campaign and clears the selection, so picking it again reloads it.</summary>
     public void CloseCampaign()
@@ -177,12 +215,25 @@ public sealed partial class CampaignListViewModel : ObservableObject
             return;
         }
 
+        if (!MayLeave(item.Id))
+        {
+            _suppressEditorLoad = true;
+            SelectedItem = Items.FirstOrDefault(i => i.Id == Editor.CampaignId);
+            _suppressEditorLoad = false;
+            return;
+        }
+
         await Editor.LoadAsync(item.Id);
     }
 
     [RelayCommand]
     private void New()
     {
+        if (!MayLeave(null))
+        {
+            return;
+        }
+
         _suppressEditorLoad = true;
         SelectedItem = null;
         _suppressEditorLoad = false;
@@ -206,9 +257,15 @@ public sealed partial class CampaignListViewModel : ObservableObject
     private async Task DeleteAsync()
     {
         var item = SelectedItem!;
-        if (!_dialogs.Confirm($"Xóa chiến dịch \"{item.Name}\"?"))
+        var written = await _writing.CountWrittenAsync(item.Id, null, CancellationToken.None);
+        if (!_dialogs.Confirm(written == 0 ? $"Xóa chiến dịch \"{item.Name}\"?" : $"Xóa chiến dịch \"{item.Name}\" cùng {written} bài đã viết?"))
         {
             return;
+        }
+
+        if (Editor.Written.IsWriting(item.Id))
+        {
+            await Editor.Written.StopAndWaitAsync();
         }
 
         var result = await _service.DeleteAsync(item.Id, CancellationToken.None);
@@ -218,6 +275,7 @@ public sealed partial class CampaignListViewModel : ObservableObject
             return;
         }
 
+        await _writing.DeleteAsync(item.Id, null, CancellationToken.None);
         Editor.Close();
         _suppressEditorLoad = true;
         SelectedItem = null;

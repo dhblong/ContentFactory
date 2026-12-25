@@ -126,13 +126,16 @@ internal sealed class FakeAuditor : ISeoAuditor
 
     public Dictionary<string, string?> KeywordsUsed { get; } = [];
 
+    public Dictionary<string, IReadOnlyList<string>?> LsiUsed { get; } = [];
+
     public int RulesVersion { get; set; } = 1;
 
-    public SeoReport Audit(Uri url, string html, string? keyword)
+    public SeoReport Audit(Uri url, string html, string? keyword, IReadOnlyList<string>? lsi = null)
     {
         lock (KeywordsUsed)
         {
             KeywordsUsed[url.AbsolutePath] = keyword;
+            LsiUsed[url.AbsolutePath] = lsi;
         }
 
         return Report(Scores.GetValueOrDefault(url.AbsolutePath, 70), keyword, RulesVersion);
@@ -167,7 +170,8 @@ internal static class CrawlerVm
         FakeCrawlHistory? crawls = null,
         FakeSeoHistory? seo = null,
         FakeAuditor? auditor = null,
-        FakePageFetcher? fetcher = null) =>
+        FakePageFetcher? fetcher = null,
+        FakeKeywordService? keywords = null) =>
         new(crawler, fetcher ?? new FakePageFetcher(), auditor ?? new FakeAuditor(), new CrawlArchive(crawls ?? new FakeCrawlHistory(), seo ?? new FakeSeoHistory()),
-            campaigns, dialogs, TimeProvider.System);
+            campaigns, keywords ?? new FakeKeywordService(), dialogs, TimeProvider.System);
 }

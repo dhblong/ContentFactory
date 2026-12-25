@@ -12,7 +12,13 @@ public static class CampaignMapping
     public static CampaignState ToContract(this CampaignStatus value) => Enum.Parse<CampaignState>(value.ToString());
 
     public static CampaignDetails ToDomain(this CampaignDetailsInput input) =>
-        new(input.Name, input.Goal, input.ContentType.ToDomain(), input.Language, input.Tone, input.VariantsPerTopic);
+        new(input.Name, input.Goal, input.ContentType.ToDomain(), input.Language, input.Tone, input.VariantsPerTopic, input.WritingStyleId);
+
+    public static ArticlePlanDto ToDto(this ArticlePlan plan) =>
+        new(plan.MainKeyword, plan.SecondaryKeywords, Enum.Parse<CampaignArticleIntent>(plan.Intent.ToString()), plan.Reader, plan.WordCount, plan.Notes);
+
+    public static ArticlePlan ToDomain(this ArticlePlanDto plan) =>
+        new(plan.MainKeyword, plan.SecondaryKeywords, Enum.Parse<ArticleIntent>(plan.Intent.ToString()), plan.Reader, plan.WordCount, plan.Notes);
 
     public static CampaignDto ToDto(this Campaign campaign, int version) => new(
         campaign.Id,
@@ -23,11 +29,12 @@ public static class CampaignMapping
         campaign.Tone,
         campaign.VariantsPerTopic,
         campaign.Status.ToContract(),
-        [.. campaign.Topics.Select(t => new TopicDto(t.Id, t.Text, t.Position))],
+        [.. campaign.Topics.Select(t => new TopicDto(t.Id, t.Text, t.Position, t.Plan?.ToDto()))],
         campaign.CreatedAt,
         campaign.UpdatedAt,
         version,
-        campaign.CanDelete);
+        campaign.CanDelete,
+        campaign.WritingStyleId);
 
     public static CampaignSummaryDto ToSummary(this Campaign campaign) => new(
         campaign.Id,

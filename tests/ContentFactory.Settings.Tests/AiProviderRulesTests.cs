@@ -44,6 +44,16 @@ public sealed class AiProviderRulesTests
     }
 
     [Fact]
+    public void Connection_test_allows_no_model_but_still_validates_key()
+    {
+        var valid = AiProvider.CreateForConnectionTest("Gemini", AiProviderType.Gemini, "key", "");
+        var missingKey = AiProvider.CreateForConnectionTest("Gemini", AiProviderType.Gemini, "", "");
+
+        Assert.True(valid.IsSuccess);
+        Assert.Equal("AiSettings.ApiKeyRequired", missingKey.Error.Code);
+    }
+
+    [Fact]
     public void Errors_name_the_entry()
     {
         Assert.Contains("Claude phụ", AiProvider.Create("Claude phụ", AiProviderType.Claude, "", "m", "", true, false).Error.Message);

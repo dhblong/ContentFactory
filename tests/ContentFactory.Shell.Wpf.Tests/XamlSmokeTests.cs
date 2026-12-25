@@ -1,9 +1,16 @@
+using Microsoft.Extensions.DependencyInjection;
+using ContentFactory.Campaigns.Application.Contracts;
 using System.Windows;
 using System.Windows.Controls;
+using ContentFactory.Ai;
 using ContentFactory.BuildingBlocks.Results;
+using ContentFactory.Keywords.Application;
+using ContentFactory.Keywords.Application.Contracts;
+using ContentFactory.Shell.Wpf.Services;
 using ContentFactory.Shell.Wpf.Startup;
 using ContentFactory.Shell.Wpf.ViewModels;
 using ContentFactory.Shell.Wpf.Views;
+using ContentFactory.WritingStyles.Application;
 
 namespace ContentFactory.Shell.Wpf.Tests;
 
@@ -21,6 +28,112 @@ public sealed class XamlSmokeTests
     });
 
     [Fact]
+    public void Campaign_editor_shows_plan_article_and_prompts() => WpfUiThread.Run(() =>
+    {
+        var keywords = new FakeKeywordService();
+        var group = keywords.AddGroup("Đèn ngủ").Id;
+        foreach (var (text, volume) in new (string, long)[] { ("đèn ngủ đẹp", 2_900), ("mẫu đèn ngủ", 1_300), ("cách chọn đèn ngủ", 480), ("đèn ngủ loại nào tốt", 210), ("đèn", 90) })
+        {
+            keywords.Add(text, volume, group);
+        }
+
+        var planner = new FakeArticlePlanner();
+        planner.Runs.Enqueue([new(1, 1,
+        [
+            new(1, true, "20 mẫu đèn ngủ đẹp cho phòng nhỏ", CampaignArticleIntent.Ideas, "người mới thuê nhà, phòng dưới 15 m²", [0, 1]),
+            new(2, true, "Cách chọn đèn ngủ", CampaignArticleIntent.Learn, "người mua đèn lần đầu", [2, 3]),
+        ], null)]);
+        var service = new FakeCampaignService();
+        service.UsedKeywords.Add(new("cách chọn đèn ngủ", "Đèn decor"));
+        var editor = EditorVm.Create(service, new FakeDialogService(), keywords, planner);
+        editor.LoadAsync(service.Seed("Đèn ngủ", CampaignState.Draft, "chủ đề nhập tay").Id).GetAwaiter().GetResult();
+        editor.SelectedTab = CampaignEditorViewModel.ArticlesTab;
+        editor.TabLoad.GetAwaiter().GetResult();
+        var view = new CampaignEditorView { DataContext = editor };
+        Render(view);
+        Assert.True(IsShown(view, "Nhóm từ khóa cần viết bài"));
+        Assert.False(IsShown(view, "Mở Cài đặt AI"));
+        Assert.False(IsShown(view, "Danh sách bài đề xuất"));
+
+        editor.Plan.PlanCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        Render(view);
+        Assert.True(IsShown(view, "Danh sách bài đề xuất"));
+        Assert.True(IsShown(view, "Từ khóa chính của bài đề xuất"));
+        Assert.Equal("đèn ngủ đẹp", editor.Plan.Drafts[0].MainWord!.Text);
+        editor.Plan.SelectedDraft = editor.Plan.Drafts[1];
+        Render(view);
+        Assert.Equal("cách chọn đèn ngủ", editor.Plan.Drafts[1].MainWord!.Text);
+        Assert.Equal("đèn ngủ đẹp", editor.Plan.Drafts[0].MainWord!.Text);
+        editor.Plan.SelectedDraft = editor.Plan.Drafts[^1];
+        Render(view);
+        Assert.False(IsShown(view, "Từ khóa chính của bài đề xuất"));
+
+        editor.Plan.SaveCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        Assert.Equal(["chủ đề nhập tay", "20 mẫu đèn ngủ đẹp cho phòng nhỏ"], editor.Topics.Select(t => t.Text));
+        editor.EditArticleCommand.Execute(editor.Topics[1]);
+        Render(view);
+        Assert.True(IsShown(view, "Yêu cầu thêm"));
+        editor.SelectedTab = CampaignEditorViewModel.PromptsTab;
+        PumpUntil(editor.TabLoad);
+        Render(view);
+        Assert.True(IsShown(view, "Nội dung prompt"));
+    });
+
+    [Fact]
+    public void Written_tab_shows_list_and_article() => WpfUiThread.Run(() =>
+    {
+        var ai = new ContentFactory.ContentGeneration.Tests.ScriptedAi();
+        ai.Models.Add(new("Claude", ContentFactory.Ai.AiKind.Claude, "k", "claude-x", "", true, 3, 15));
+        ai.Script("Viết 20 mẫu đèn ngủ đẹp cho phòng nhỏ #0", () => new("# 20 mẫu đèn ngủ đẹp\nMeta description: Gợi ý đèn ngủ cho phòng nhỏ.\n\n## Đèn ngủ để bàn\n\nGiá khoảng [CẦN KIỂM TRA: giá bán] tùy mẫu.", ContentFactory.Ai.AiTextStop.Complete, 1_800, 3_200));
+        ai.Script("Viết Cách chọn đèn ngủ #0", ContentFactory.ContentGeneration.Tests.ScriptedAi.Error(ContentFactory.Ai.AiFailure.Rejected));
+        var writing = new ContentFactory.ContentGeneration.Application.ArticleWritingService(new ContentFactory.ContentGeneration.Tests.MemoryRepository(), ai, ai, new ContentFactory.ContentGeneration.Tests.JumpingClock());
+        var service = new FakeCampaignService();
+        var editor = EditorVm.Create(service, new FakeDialogService(), writing: writing);
+        editor.LoadAsync(service.Seed("Đèn ngủ", CampaignState.Draft, "20 mẫu đèn ngủ đẹp cho phòng nhỏ", "Cách chọn đèn ngủ", "Đèn ngủ giá rẻ").Id).GetAwaiter().GetResult();
+        var view = new CampaignEditorView { DataContext = editor };
+        editor.SelectedTab = CampaignEditorViewModel.WrittenTab;
+        PumpUntil(editor.TabLoad);
+        Render(view);
+        Assert.True(IsShown(view, "Danh sách bài đã viết"));
+        Assert.False(IsShown(view, "Nội dung bài viết"));
+        Assert.False(IsShown(view, "Mở Cài đặt AI để viết bài"));
+
+        // Ô chọn AI bỏ lựa chọn khi danh sách được nạp lại; mức trần đã gõ không được mất theo.
+        editor.Written.CapText = "5";
+        editor.Written.RefreshAiModels();
+        Render(view);
+        Assert.Equal(("5", "Claude"), (editor.Written.CapText, editor.Written.SelectedAiModel!.Name));
+
+        editor.Written.Items[2].IsTrial = false;
+        PumpUntil(editor.Written.TrialCommand.ExecuteAsync(null));
+        PumpUntil(editor.Written.Run);
+        editor.Written.Selected = editor.Written.Items[0];
+        Render(view);
+        Assert.True(IsShown(view, "Nội dung bài viết"));
+        Assert.Contains("1 chỗ cần kiểm tra", editor.Written.Items[0].WarningText);
+        Assert.Equal(5_000, editor.Written.Items[0].Current!.InputTokens + editor.Written.Items[0].Current!.OutputTokens);
+    });
+
+    /// <summary>Chạy hàng đợi giao diện tới khi tác vụ có phần chạy nền xong.</summary>
+    private static void PumpUntil(Task task)
+    {
+        var frame = new System.Windows.Threading.DispatcherFrame();
+        task.ContinueWith(_ => frame.Continue = false, TaskScheduler.Default);
+        System.Windows.Threading.Dispatcher.PushFrame(frame);
+        task.GetAwaiter().GetResult();
+    }
+
+    [Fact]
+    public void App_services_can_build_the_campaign_editor()
+    {
+        var configuration = new Microsoft.Extensions.Configuration.ConfigurationBuilder().Build();
+        var services = new ServiceCollection().AddSingleton<Microsoft.Extensions.Configuration.IConfiguration>(configuration).AddLogging();
+        using var provider = services.AddContentFactory(configuration, new ContentFactory.Settings.Infrastructure.XmlSettingsFile(System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"cf-{Guid.NewGuid():N}.xml"))).BuildServiceProvider();
+
+        Assert.NotNull(provider.GetRequiredService<CampaignEditorViewModel>().Prompts);
+    }
+
+    [Fact]
     public void State_filter_starts_on_all_states() => WpfUiThread.Run(() =>
     {
         var view = new CampaignListView { DataContext = Campaigns().List };
@@ -34,12 +147,214 @@ public sealed class XamlSmokeTests
     {
         var ai = new FakeAiSettingsService();
         ai.Stored.Add(new("Gemini", ContentFactory.Settings.Application.Contracts.AiProviderKind.Gemini, "k", "m", string.Empty, true, true));
-        var settings = new SettingsViewModel(new DatabaseSettingsViewModel(new FakeSettingsService()), new AiSettingsViewModel(ai));
+        ai.TestResult = Result.Failure<IReadOnlyList<string>>(
+            new Error("AiSettings.QuotaExceeded", "Quota exceeded (HTTP 429)."));
+        var aiDialogs = new FakeDialogService();
+        var settings = new SettingsViewModel(new DatabaseSettingsViewModel(new FakeSettingsService()), new AiSettingsViewModel(ai, aiDialogs));
 
         Render(new SettingsView { DataContext = settings });
         settings.SelectedTab = SettingsViewModel.AiTab;
-        Render(new AiSettingsView { DataContext = settings.Ai });
+        var aiView = new AiSettingsView { DataContext = settings.Ai };
+        Render(aiView);
+        settings.Ai.AddCommand.Execute(null);
+        Render(aiView);
+        settings.Ai.TestCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        Render(aiView);
+        Assert.Contains("Quota exceeded", Assert.Single(aiDialogs.Errors));
+        Assert.IsType<System.Windows.Media.SolidColorBrush>(
+            Application.Current.TryFindResource("TextControlSelectionHighlightColor"));
         Render(new DatabaseSettingsView { DataContext = settings.Database });
+    });
+
+    [Fact]
+    public void Confirm_dialog_loads_with_app_resources() => WpfUiThread.Run(() =>
+    {
+        var dialog = new ConfirmDialog("Xóa mục này?");
+
+        Assert.Equal("Xóa mục này?", dialog.Message);
+    });
+
+    [Fact]
+    public void Google_settings_view_loads_with_app_resources() => WpfUiThread.Run(() =>
+    {
+        var google = new GoogleServicesSettingsViewModel(new FakeGoogleAuthorization(), new FakeAdsAccounts(), new FakeDialogService());
+
+        Render(new GoogleServicesSettingsView { DataContext = google });
+    });
+
+    [Fact]
+    public void Keywords_view_loads_with_app_resources() => WpfUiThread.Run(() =>
+    {
+        var service = new FakeKeywordService();
+        var group = service.AddGroup("đèn");
+        var keyword = service.Add("đèn ngủ gỗ", 2_900, group.Id);
+        service.Add("đèn mới", null);
+        service.AddLsi(keyword.Id, "gỗ óc chó");
+        service.AiModels.Add(new("Gemini", AiKind.Gemini, "k", "gemini-3-flash", "", true));
+        service.Generated = [new("ánh sáng vàng", 880, false)];
+        var keywordDialogs = new FakeDialogService();
+        var vm = new KeywordsViewModel(service, keywordDialogs);
+        vm.LoadCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        var view = new KeywordsView { DataContext = vm };
+        Render(view);
+
+        vm.Selected = vm.Rows[0];
+        Render(view);
+        Assert.Equal(Visibility.Visible, ((Border)view.FindName("SelectionActionBar")).Visibility);
+
+        vm.Selected = vm.Rows[0];
+        vm.Detail.GetAwaiter().GetResult();
+        vm.GenerateLsiCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        service.GenerateError = new KeywordSourceException("Gemini quota exceeded (HTTP 429).");
+        vm.GenerateLsiCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        Render(view);
+        Assert.Equal("Gemini quota exceeded (HTTP 429).", Assert.Single(keywordDialogs.Errors));
+        vm.ToggleGroupManagerCommand.Execute(null);
+        Render(view);
+
+        Render(new KeywordsView { DataContext = new KeywordsViewModel(new FakeKeywordService(), new FakeDialogService()) });
+
+        // The slide-over panel needs an opaque theme brush; a missing DynamicResource would leave it see-through.
+        Assert.IsType<System.Windows.Media.SolidColorBrush>(Application.Current.TryFindResource("SolidBackgroundFillColorBaseBrush"));
+    });
+
+    [Fact]
+    public void Keywords_page_shows_the_filter_button_and_its_results() => WpfUiThread.Run(() =>
+    {
+        var service = new FakeKeywordService();
+        service.Add("đèn ngủ", 2_900);
+        service.Add("@@đèn", 500);
+        service.Add("asdkjh", 100);
+        service.AiModels.Add(new("Gemini", AiKind.Gemini, "k", "flash", "", true));
+        service.FilterLots.Add(new AiFilterLot(1, 1, 0, [KeywordVerdict.Keep, KeywordVerdict.Junk], null));
+        var vm = new KeywordsViewModel(service, new FakeDialogService());
+        vm.LoadCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        var view = new KeywordsView { DataContext = vm };
+        Render(view);
+        Assert.True(IsShown(view, "Lọc từ khóa"));
+        Assert.False(IsShown(view, "Chủ đề để AI loại từ lạc đề"));
+
+        vm.ToggleFilterCommand.Execute(null);
+        vm.FilterKeywordsCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        Render(view);
+
+        Assert.True(IsShown(view, "Chủ đề để AI loại từ lạc đề"));
+        var grid = (DataGrid)view.FindName("KeywordsGrid");
+        Assert.Equal(Visibility.Visible, grid.Columns.Single(c => Equals(c.Header, "Kết quả lọc")).Visibility);
+        Assert.Equal(2, grid.Items.Count);
+    });
+
+    [Fact]
+    public void Keywords_page_shows_each_ai_grouping_step() => WpfUiThread.Run(() =>
+    {
+        var service = new FakeKeywordService();
+        service.AddGroup("Bàn ghế");
+        service.Add("đèn ngủ gỗ", 2_900);
+        service.Add("đèn thả bếp", 500);
+        service.AiModels.Add(new("Gemini", AiKind.Gemini, "k", "flash", "", true));
+        service.ProposalLots.Add(new GroupProposalLot(1, 1, ["Đèn ngủ", "Đèn thả"], null));
+        service.AssignLots.Add(new GroupAssignLot(1, 1, 0, [1, 2], null));
+        var vm = new KeywordsViewModel(service, new FakeDialogService());
+        vm.LoadCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        var view = new KeywordsView { DataContext = vm };
+        Render(view);
+        Assert.True(IsShown(view, "Gom nhóm bằng AI"));
+
+        vm.ToggleGroupingCommand.Execute(null);
+        Render(view);
+        Assert.False(IsShown(view, "Tên nhóm muốn thêm"));
+        vm.Grouping.ProposeCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        Render(view);
+        Assert.True(IsShown(view, "Tên nhóm muốn thêm"));
+        Assert.True(IsShown(view, "Tên nhóm đề xuất"));
+        vm.Grouping.AssignCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        Render(view);
+        Assert.False(IsShown(view, "Tên nhóm muốn thêm"));
+        Assert.True(IsShown(view, "Đèn ngủ"));
+    });
+
+    [Fact]
+    public void Keyword_import_panel_loads_on_every_tab() => WpfUiThread.Run(() =>
+    {
+        var service = new FakeKeywordService();
+        service.Sites.Add("sc-domain:a.vn");
+        service.ManualPreview = _ => new ImportPreview(
+            [new KeywordCandidate("đèn ngủ", KeywordMetrics.Empty with { AvgMonthlySearches = 2_900 }, CandidateStatus.New, null, null)],
+            "Không lấy được lượng tìm kiếm.", "p2");
+        service.SearchConsolePreview = (_, _, _) => new ImportPreview(
+            [new KeywordCandidate("đèn bàn", KeywordMetrics.Empty, CandidateStatus.Existing, null, new SearchStats(10, 1, 4.5))], null, null);
+        var import = new KeywordImportViewModel(service, new FakeDialogService());
+        import.OpenAsync().GetAwaiter().GetResult();
+        import.ManualText = "đèn ngủ";
+        import.PreviewCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        Render(new KeywordImportPanel { DataContext = import });
+
+        import.SelectedTab = KeywordImportViewModel.GoogleAdsTab;
+        import.SeedKind = KeywordSeedKind.Url;
+        Render(new KeywordImportPanel { DataContext = import });
+
+        import.SelectedTab = KeywordImportViewModel.SearchConsoleTab;
+        import.PreviewCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        Render(new KeywordImportPanel { DataContext = import });
+    });
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void Keyword_import_panel_loads_with_ai_filter_results(int models) => WpfUiThread.Run(() =>
+    {
+        var service = new FakeKeywordService();
+        service.AiModels.AddRange(Enumerable.Range(1, models).Select(i => new AiModelChoice($"AI {i}", AiKind.Gemini, "k", "flash", "", i == 1)));
+        KeywordCandidate Row(string text, CandidateStatus status = CandidateStatus.New) =>
+            new(text, KeywordMetrics.Empty with { AvgMonthlySearches = 2_900 }, status, null, null);
+        service.ManualPreview = _ => new ImportPreview(
+            [Row("đèn ngủ"), Row("asdkjh"), Row("đèn xe máy"), Row("đèn thả"), Row("@@đèn", CandidateStatus.Strange)], null, null);
+        service.FilterLots.Add(new AiFilterLot(
+            1, 1, 0, [KeywordVerdict.Keep, KeywordVerdict.Junk, KeywordVerdict.OffTopic, KeywordVerdict.Unchecked], null));
+        var import = new KeywordImportViewModel(service, new FakeDialogService());
+        import.OpenAsync().GetAwaiter().GetResult();
+        import.ManualText = "đèn ngủ";
+        import.PreviewCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        import.AiFilterCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+
+        var panel = new KeywordImportPanel { DataContext = import };
+        Render(panel);
+
+        // 0 AI: chỉ hiện lối vào Cài đặt; 1 AI: không cần ô chọn; từ 2 AI: có ô chọn.
+        Assert.Equal(models > 0, IsShown(panel, "Lọc bằng AI"));
+        Assert.Equal(models > 0, IsShown(panel, "Chủ đề để AI loại từ lạc đề"));
+        Assert.Equal(models > 1, IsShown(panel, "Chọn AI để lọc từ khóa"));
+        Assert.Equal(models == 0, IsShown(panel, "Mở Cài đặt AI"));
+    });
+
+    [Fact]
+    public void Writing_styles_page_shows_samples_editor_and_rules() => WpfUiThread.Run(() =>
+    {
+        var service = new FakeWritingStyleService();
+        service.Seed("F20 – tư vấn thân thiện", StyleGuide.Empty with { Address = "xưng em, gọi anh/chị" }, "Cách chọn đèn ngủ", "5 mẫu đèn thả bếp");
+        service.Seed("Bài bán hàng");
+        service.AiModels.Add(new("Gemini", AiKind.Gemini, "k", "flash", "", true));
+        service.Analysis = StyleGuide.Empty with { Address = "xưng mình, gọi bạn", Tone = "ấm áp, gần gũi" };
+        var vm = new WritingStylesViewModel(service, new FakeDialogService());
+        vm.LoadCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        var view = new WritingStylesView { DataContext = vm };
+
+        Render(view);
+        Assert.True(IsShown(view, "Phân tích văn phong"));
+        Assert.True(IsShown(view, "Cách chọn đèn ngủ"));
+        Assert.False(IsShown(view, "Nội dung bài mẫu"));
+        Assert.False(IsShown(view, "Chọn AI để phân tích văn phong"));
+        Assert.False(IsShown(view, "Mở Cài đặt AI"));
+
+        vm.Selected!.NewSampleCommand.Execute(null);
+        Render(view);
+        Assert.True(IsShown(view, "Nội dung bài mẫu"));
+        vm.Selected.CancelSampleCommand.Execute(null);
+
+        vm.Selected.AnalyzeCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        Render(view);
+        Assert.True(IsShown(view, "Xưng hô"));
     });
 
     [Fact]
@@ -49,14 +364,25 @@ public sealed class XamlSmokeTests
         var main = new MainViewModel(
             list,
             CrawlerVm.Create(new FakeCrawler(), new FakeCampaignService(), new FakeDialogService()),
+            new KeywordsViewModel(new FakeKeywordService(), new FakeDialogService()),
+            new WritingStylesViewModel(new FakeWritingStyleService(), new FakeDialogService()),
             new DatabaseStartup(new ScriptedMigrator(Result.Success()), new FakeSettingsService()),
-            () => new SettingsViewModel(new DatabaseSettingsViewModel(new FakeSettingsService()), new AiSettingsViewModel(new FakeAiSettingsService())));
-        var window = new MainWindow(main);
+            () => new SettingsViewModel(new DatabaseSettingsViewModel(new FakeSettingsService()), new AiSettingsViewModel(new FakeAiSettingsService(), new FakeDialogService())));
+        var toastService = new WpfToastService();
+        var window = new MainWindow(main, toastService);
+        new WpfDialogService(toastService).ShowError("Quota exceeded.");
 
         Render((FrameworkElement)window.Content);
+        var toast = (ErrorToast)window.FindName("GlobalToast");
+        Assert.Equal("Quota exceeded.", toast.Message);
+        Assert.Equal(Visibility.Visible, toast.Visibility);
         main.ShowSettingsCommand.Execute(SettingsViewModel.AiTab);
         Render((FrameworkElement)window.Content);
         main.ShowCrawlerCommand.Execute(null);
+        Render((FrameworkElement)window.Content);
+        main.ShowKeywordsCommand.Execute(null);
+        Render((FrameworkElement)window.Content);
+        main.ShowWritingStylesCommand.Execute(null);
         Render((FrameworkElement)window.Content);
         window.Close();
     });
@@ -118,8 +444,21 @@ public sealed class XamlSmokeTests
     {
         var service = new FakeCampaignService();
         var dialogs = new FakeDialogService();
-        var editor = new CampaignEditorViewModel(service, dialogs);
-        return (new CampaignListViewModel(service, editor, dialogs), editor);
+        var editor = EditorVm.Create(service, dialogs);
+        return (new CampaignListViewModel(service, editor, dialogs, EditorVm.NoWriting()), editor);
+    }
+
+    /// <summary>Phần tử có tên trợ năng này đang hiện, tức là nó và mọi phần tử cha đều Visible.</summary>
+    private static bool IsShown(DependencyObject root, string automationName)
+    {
+        if (root is UIElement { Visibility: not Visibility.Visible })
+        {
+            return false;
+        }
+
+        return System.Windows.Automation.AutomationProperties.GetName(root) == automationName
+            || Enumerable.Range(0, System.Windows.Media.VisualTreeHelper.GetChildrenCount(root))
+                .Any(i => IsShown(System.Windows.Media.VisualTreeHelper.GetChild(root, i), automationName));
     }
 
     private static void Render(FrameworkElement element)
@@ -128,4 +467,5 @@ public sealed class XamlSmokeTests
         element.Arrange(new Rect(0, 0, 1300, 800));
         element.UpdateLayout();
     }
+
 }

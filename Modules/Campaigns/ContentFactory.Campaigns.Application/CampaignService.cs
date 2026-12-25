@@ -47,6 +47,30 @@ public sealed class CampaignService(ICampaignRepository repository, TimeProvider
             : Result.Failure<TopicImportResult>(result.Error);
     }
 
+    public Task<Result<CampaignDto>> SaveArticlesAsync(Guid id, int expectedVersion, IReadOnlyList<ArticleInput> articles, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(articles);
+        return MutateAsync(
+            id,
+            expectedVersion,
+            campaign =>
+            {
+                foreach (var article in articles)
+                {
+                    if (article.TopicId is { } topicId && campaign.UpdateArticle(topicId, article.Title, article.Plan.ToDomain(), clock) is { IsFailure: true } failure)
+                    {
+                        return failure;
+                    }
+                }
+
+                return campaign.AddArticles([.. articles.Where(a => a.TopicId is null).Select(a => (a.Title, a.Plan.ToDomain()))], clock);
+            },
+            ct);
+    }
+
+    public Task<IReadOnlyList<UsedKeyword>> ListUsedKeywordsAsync(Guid exceptCampaignId, CancellationToken ct) =>
+        repository.ListUsedKeywordsAsync(exceptCampaignId, ct);
+
     public Task<Result<CampaignDto>> RemoveTopicAsync(Guid id, int expectedVersion, Guid topicId, CancellationToken ct) =>
         MutateAsync(id, expectedVersion, c => c.RemoveTopic(topicId, clock), ct);
 

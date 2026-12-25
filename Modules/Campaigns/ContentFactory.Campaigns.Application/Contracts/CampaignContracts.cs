@@ -34,9 +34,32 @@ public sealed record CampaignDetailsInput(
     CampaignContentType ContentType,
     string Language,
     string? Tone,
-    int VariantsPerTopic);
+    int VariantsPerTopic,
+    Guid? WritingStyleId = null);
 
-public sealed record TopicDto(Guid Id, string Text, int Position);
+public enum CampaignArticleIntent
+{
+    Learn,
+    Ideas,
+    Compare,
+    Buy,
+}
+
+public sealed record ArticlePlanDto(
+    string? MainKeyword,
+    IReadOnlyList<string> SecondaryKeywords,
+    CampaignArticleIntent Intent,
+    string? Reader,
+    int WordCount,
+    string? Notes);
+
+/// <param name="TopicId">Bài đã có cần sửa; null là bài mới.</param>
+public sealed record ArticleInput(string Title, ArticlePlanDto Plan, Guid? TopicId = null);
+
+/// <summary>Từ khóa đang là từ khóa chính của một bài ở chiến dịch khác.</summary>
+public sealed record UsedKeyword(string Keyword, string CampaignName);
+
+public sealed record TopicDto(Guid Id, string Text, int Position, ArticlePlanDto? Plan = null);
 
 public sealed record CampaignDto(
     Guid Id,
@@ -51,7 +74,8 @@ public sealed record CampaignDto(
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
     int Version,
-    bool CanDelete);
+    bool CanDelete,
+    Guid? WritingStyleId = null);
 
 public sealed record CampaignSummaryDto(
     Guid Id,

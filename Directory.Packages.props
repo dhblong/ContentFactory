@@ -6,7 +6,9 @@
     <PackageVersion Include="AngleSharp" Version="1.5.2" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="Dapper" Version="2.1.100" />
+    <PackageVersion Include="Anthropic" Version="13.23.0" />
     <PackageVersion Include="Google.Apis.Auth" Version="1.80.0" />
+    <PackageVersion Include="Google.GenAI" Version="2.7.0" />
     <PackageVersion Include="dbup-mysql" Version="6.1.0" />
     <PackageVersion Include="Markdig" Version="1.6.0" />
     <PackageVersion Include="Microsoft.Extensions.Configuration" Version="11.0.1" />

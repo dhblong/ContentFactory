@@ -16,6 +16,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- Roboto và Font Awesome 6 Free (SIL OFL 1.1), nhúng để máy nào cũng hiển thị giống nhau. -->
+    <Resource Include="Assets\Fonts\*.ttf;Assets\Fonts\*.otf" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Update="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
@@ -34,6 +39,10 @@
     <ProjectReference Include="..\Modules\SeoAudit\ContentFactory.SeoAudit.Infrastructure\ContentFactory.SeoAudit.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\GoogleServices\ContentFactory.GoogleServices.Application\ContentFactory.GoogleServices.Application.csproj" />
     <ProjectReference Include="..\Modules\GoogleServices\ContentFactory.GoogleServices.Infrastructure\ContentFactory.GoogleServices.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\Keywords\ContentFactory.Keywords.Application\ContentFactory.Keywords.Application.csproj" />
+    <ProjectReference Include="..\Modules\Keywords\ContentFactory.Keywords.Infrastructure\ContentFactory.Keywords.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\WritingStyles\ContentFactory.WritingStyles.Application\ContentFactory.WritingStyles.Application.csproj" />
+    <ProjectReference Include="..\Modules\WritingStyles\ContentFactory.WritingStyles.Infrastructure\ContentFactory.WritingStyles.Infrastructure.csproj" />
     <ProjectReference Include="..\Shared\ContentFactory.Persistence.MariaDb\ContentFactory.Persistence.MariaDb.csproj" />
     <ProjectReference Include="..\Modules\Settings\ContentFactory.Settings.Application\ContentFactory.Settings.Application.csproj" />
     <ProjectReference Include="..\Modules\Settings\ContentFactory.Settings.Infrastructure\ContentFactory.Settings.Infrastructure.csproj" />

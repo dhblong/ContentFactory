@@ -11,17 +11,20 @@
             <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Margin="0" Command="{Binding NewCommand}"
                     AutomationProperties.Name="Tạo chiến dịch mới">
                 <StackPanel Orientation="Horizontal">
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE710;" FontSize="12" />
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xF067;" FontSize="12" />
                     <TextBlock Text="Tạo mới" Margin="6,0,0,0" />
                 </StackPanel>
             </Button>
-            <TextBlock Style="{StaticResource PageTitle}" Text="Chiến dịch" Margin="0" VerticalAlignment="Center" />
+            <TextBlock Style="{StaticResource CardTitle}" Text="Danh sách chiến dịch" />
         </DockPanel>
 
         <Grid DockPanel.Dock="Top" Margin="0,0,0,8">
-            <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Tìm chiến dịch" />
-            <TextBlock Text="Tìm chiến dịch…" IsHitTestVisible="False" Margin="12,0,0,0" VerticalAlignment="Center"
-                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
+            <TextBox x:Name="SearchBox" Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Tìm chiến dịch"
+                     Padding="32,6,10,6" />
+            <TextBlock Style="{StaticResource Icon}" Text="&#xF002;" FontSize="13" Margin="11,0,0,0" HorizontalAlignment="Left"
+                       IsHitTestVisible="False" Foreground="{StaticResource MutedTextBrush}" />
+            <TextBlock Text="Tìm chiến dịch…" IsHitTestVisible="False" Margin="33,0,0,0" VerticalAlignment="Center"
+                       Foreground="{DynamicResource TextControlPlaceholderForeground}"
                        Visibility="{Binding SearchText.Length, Converter={StaticResource ZeroToVisible}}" />
         </Grid>
         <ComboBox x:Name="StateFilterBox" DockPanel.Dock="Top" Margin="0,0,0,12" HorizontalAlignment="Stretch"
@@ -35,7 +38,7 @@
                 <Button Style="{StaticResource ToolbarButton}" Command="{Binding ReloadCommand}" ToolTip="Tải lại danh sách và chiến dịch đang mở"
                         AutomationProperties.Name="Tải lại">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE72C;" FontSize="12" />
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xF021;" FontSize="12" />
                         <TextBlock Text="Tải lại" Margin="6,0,0,0" />
                     </StackPanel>
                 </Button>
@@ -43,7 +46,7 @@
                         ToolTip="Chỉ xóa được chiến dịch Nháp hoặc Đã hủy" ToolTipService.ShowOnDisabled="True"
                         AutomationProperties.Name="Xóa chiến dịch">
                     <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE74D;" FontSize="12" />
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xF2ED;" FontSize="12" />
                         <TextBlock Text="Xóa" Margin="6,0,0,0" />
                     </StackPanel>
                 </Button>
@@ -86,7 +89,7 @@
             <!-- No campaign at all -->
             <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="280"
                         Visibility="{Binding HasAnyCampaign, Converter={StaticResource InverseBoolToVisibility}}">
-                <TextBlock Style="{StaticResource Icon}" Text="&#xE8F1;" FontSize="36" HorizontalAlignment="Center"
+                <TextBlock Style="{StaticResource Icon}" Text="&#xF0A1;" FontSize="36" HorizontalAlignment="Center"
                            Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
                 <TextBlock Text="Chưa có chiến dịch nào" FontWeight="SemiBold" FontSize="15" HorizontalAlignment="Center" Margin="0,12,0,4" />
                 <TextBlock Style="{StaticResource HintText}" TextAlignment="Center"

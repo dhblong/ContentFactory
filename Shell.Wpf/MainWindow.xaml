@@ -9,84 +9,37 @@
         mc:Ignorable="d"
         d:DataContext="{d:DesignInstance Type=vm:MainViewModel}"
         Title="{Binding Title}" Height="820" Width="1320" MinWidth="1040" MinHeight="640"
-        WindowStartupLocation="CenterScreen">
-    <Grid>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="220" />
-            <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
+        WindowStartupLocation="CenterScreen"
+        FontFamily="{StaticResource RobotoFont}" FontSize="14"
+        Foreground="{StaticResource TextBrush}" Background="{StaticResource BodyBrush}">
+    <Window.Resources>
+        <!-- Bề rộng sidebar: 230 khi mở, 60 khi thu gọn (chỉ còn icon). -->
+        <Style x:Key="SidebarWidth" TargetType="FrameworkElement">
+            <Setter Property="Width" Value="230" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding IsSidebarCollapsed}" Value="True">
+                    <Setter Property="Width" Value="60" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
 
-        <!-- Navigation -->
-        <Border Background="{StaticResource NavBackBrush}" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,1,0">
-            <DockPanel Margin="0,18,0,12">
-                <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="20,0,0,22">
-                    <Border Width="28" Height="28" CornerRadius="6" Background="{DynamicResource AccentFillColorDefaultBrush}">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE945;" FontSize="15" HorizontalAlignment="Center"
-                                   Foreground="{DynamicResource TextOnAccentFillColorPrimaryBrush}" />
-                    </Border>
-                    <TextBlock Text="ContentFactory" FontSize="16" FontWeight="SemiBold" Margin="10,0,0,0" VerticalAlignment="Center" />
-                </StackPanel>
+        <!-- Chữ của mục sidebar: ẩn khi thu gọn (tên vẫn có trong ToolTip và tên trợ năng). -->
+        <Style x:Key="SidebarLabel" TargetType="FrameworkElement">
+            <Setter Property="Margin" Value="12,0,0,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding DataContext.IsSidebarCollapsed, RelativeSource={RelativeSource AncestorType=Window}}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
 
-                <Button DockPanel.Dock="Bottom" Style="{StaticResource NavButton}" Command="{Binding ShowSettingsCommand}"
-                        Tag="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=Settings}"
-                        AutomationProperties.Name="Cài đặt">
-                    <Button.CommandParameter>
-                        <sys:Int32>0</sys:Int32>
-                    </Button.CommandParameter>
-                    <StackPanel Orientation="Horizontal">
-                        <TextBlock Style="{StaticResource Icon}" Text="&#xE713;" />
-                        <TextBlock Text="Cài đặt" Margin="12,0,0,0" />
-                    </StackPanel>
-                </Button>
-
+        <!-- Shown on pages that need the database while it is not connected -->
+        <DataTemplate x:Key="DatabaseCard">
+            <Border Style="{StaticResource Card}" Width="480" Padding="28" HorizontalAlignment="Center" VerticalAlignment="Center">
                 <StackPanel>
-                    <Button Style="{StaticResource NavButton}" Command="{Binding ShowCampaignsCommand}"
-                            Tag="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=Campaigns}"
-                            AutomationProperties.Name="Chiến dịch">
-                        <StackPanel Orientation="Horizontal">
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE8F1;" />
-                            <TextBlock Text="Chiến dịch" Margin="12,0,0,0" />
-                        </StackPanel>
-                    </Button>
-                    <Button Style="{StaticResource NavButton}" Command="{Binding ShowCrawlerCommand}"
-                            Tag="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=Crawler}"
-                            AutomationProperties.Name="Crawler">
-                        <DockPanel>
-                            <Ellipse DockPanel.Dock="Right" Width="8" Height="8" Fill="#16A34A" VerticalAlignment="Center"
-                                     ToolTip="Đang crawl" AutomationProperties.Name="Đang crawl"
-                                     Visibility="{Binding Crawler.IsRunning, Converter={StaticResource BoolToVisibility}}" />
-                            <TextBlock Style="{StaticResource Icon}" Text="&#xE721;" />
-                            <TextBlock Text="Crawler" Margin="12,0,0,0" />
-                        </DockPanel>
-                    </Button>
-                    <ItemsControl ItemsSource="{Binding ComingSoon}">
-                        <ItemsControl.ItemTemplate>
-                            <DataTemplate>
-                                <Button Style="{StaticResource NavButton}" IsEnabled="False" ToolTipService.ShowOnDisabled="True"
-                                        ToolTip="Module này đang được xây dựng."
-                                        AutomationProperties.Name="{Binding Title, StringFormat={}{0} (sắp có)}">
-                                    <DockPanel>
-                                        <Border DockPanel.Dock="Right" CornerRadius="8" Padding="6,1" Background="{DynamicResource SubtleFillColorSecondaryBrush}">
-                                            <TextBlock Text="Sắp có" FontSize="11" />
-                                        </Border>
-                                        <TextBlock Style="{StaticResource Icon}" Text="{Binding Glyph}" />
-                                        <TextBlock Text="{Binding Title}" Margin="12,0,0,0" />
-                                    </DockPanel>
-                                </Button>
-                            </DataTemplate>
-                        </ItemsControl.ItemTemplate>
-                    </ItemsControl>
-                </StackPanel>
-            </DockPanel>
-        </Border>
-
-        <!-- Campaigns page -->
-        <Grid Grid.Column="1" Visibility="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=Campaigns}">
-            <Border Style="{StaticResource Card}" Width="480" Padding="28" HorizontalAlignment="Center" VerticalAlignment="Center"
-                    Visibility="{Binding IsDatabaseReady, Converter={StaticResource InverseBoolToVisibility}}">
-                <StackPanel>
-                    <TextBlock Style="{StaticResource Icon}" Text="&#xE968;" FontSize="32" HorizontalAlignment="Left"
-                               Foreground="{DynamicResource AccentTextFillColorPrimaryBrush}" />
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xF1C0;" FontSize="32" HorizontalAlignment="Left"
+                               Foreground="{StaticResource PrimaryBrush}" />
                     <TextBlock Style="{StaticResource SectionTitle}" Text="Kết nối cơ sở dữ liệu" FontSize="18" Margin="0,12,0,6" />
                     <TextBlock Text="{Binding DatabaseMessage}" TextWrapping="Wrap" />
                     <ProgressBar IsIndeterminate="True" Height="4" Margin="0,14,0,0"
@@ -103,25 +56,214 @@
                     </StackPanel>
                 </StackPanel>
             </Border>
+        </DataTemplate>
+    </Window.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="50" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
 
-            <Grid Visibility="{Binding IsDatabaseReady, Converter={StaticResource BoolToVisibility}}">
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="400" MinWidth="320" />
-                    <ColumnDefinition Width="*" />
-                </Grid.ColumnDefinitions>
-                <Border BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,1,0">
-                    <views:CampaignListView DataContext="{Binding Campaigns}" />
-                </Border>
-                <views:CampaignEditorView Grid.Column="1" DataContext="{Binding Campaigns.Editor}" />
+        <!-- Logo -->
+        <Border Style="{StaticResource SidebarWidth}" Background="{StaticResource PrimaryDarkBrush}">
+            <Grid>
+                <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="21" Foreground="{StaticResource OnPrimaryBrush}"
+                           Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InverseBoolToVisibility}}">
+                    <Run Text="Content" FontWeight="Bold" /><Run Text="Factory" FontWeight="Light" />
+                </TextBlock>
+                <TextBlock Text="CF" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="20" FontWeight="Bold"
+                           Foreground="{StaticResource OnPrimaryBrush}"
+                           Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource BoolToVisibility}}" />
             </Grid>
-        </Grid>
+        </Border>
 
-        <!-- Crawler page: kept alive while hidden, so a crawl continues on other pages -->
-        <views:CrawlerView Grid.Column="1" DataContext="{Binding Crawler}"
-                           Visibility="{Binding DataContext.Page, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource PageIs}, ConverterParameter=Crawler}" />
+        <!-- Header -->
+        <DockPanel Grid.Column="1" Background="{StaticResource PrimaryBrush}">
+            <Button DockPanel.Dock="Left" Style="{StaticResource NavbarButton}" Command="{Binding ToggleSidebarCommand}"
+                    ToolTip="Thu gọn / mở rộng menu" AutomationProperties.Name="Thu gọn hoặc mở rộng menu">
+                <TextBlock Style="{StaticResource FaIcon}" Text="&#xF0C9;" FontSize="18" />
+            </Button>
+            <Button DockPanel.Dock="Right" Style="{StaticResource NavbarButton}" Command="{Binding ShowSettingsCommand}"
+                    ToolTip="Cài đặt" AutomationProperties.Name="Mở Cài đặt">
+                <Button.CommandParameter>
+                    <sys:Int32>0</sys:Int32>
+                </Button.CommandParameter>
+                <TextBlock Style="{StaticResource FaIcon}" Text="&#xF085;" FontSize="18" />
+            </Button>
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Margin="0,0,12,0" VerticalAlignment="Center"
+                        Visibility="{Binding Crawler.IsRunning, Converter={StaticResource BoolToVisibility}}">
+                <TextBlock Style="{StaticResource FaIcon}" Text="&#xF717;" Foreground="{StaticResource OnPrimaryBrush}" />
+                <TextBlock Text="Đang crawl…" Margin="8,0,0,0" Foreground="{StaticResource OnPrimaryBrush}" />
+            </StackPanel>
+            <Border />
+        </DockPanel>
 
-        <!-- Settings page -->
-        <views:SettingsView Grid.Column="1" DataContext="{Binding Settings}"
-                            Visibility="{Binding DataContext.Page, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource PageIs}, ConverterParameter=Settings}" />
+        <!-- Sidebar -->
+        <Border Grid.Row="1" Style="{StaticResource SidebarWidth}" Background="{StaticResource SidebarBrush}">
+            <DockPanel>
+                <Border DockPanel.Dock="Bottom" BorderBrush="{StaticResource SidebarDarkBrush}" BorderThickness="0,1,0,0">
+                    <Button Style="{StaticResource SidebarItem}" Command="{Binding ShowSettingsCommand}"
+                            Tag="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=Settings}"
+                            ToolTip="Cài đặt" AutomationProperties.Name="Cài đặt">
+                        <Button.CommandParameter>
+                            <sys:Int32>0</sys:Int32>
+                        </Button.CommandParameter>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource SidebarIcon}" Text="&#xF013;" />
+                            <TextBlock Style="{StaticResource SidebarLabel}" Text="Cài đặt" />
+                        </StackPanel>
+                    </Button>
+                </Border>
+
+                <StackPanel>
+                    <Border Background="{StaticResource SidebarDarkBrush}">
+                        <TextBlock Style="{StaticResource SidebarHeader}" Text="ĐIỀU HƯỚNG CHÍNH"
+                                   Visibility="{Binding IsSidebarCollapsed, Converter={StaticResource InverseBoolToVisibility}}" />
+                    </Border>
+                    <Button Style="{StaticResource SidebarItem}" Command="{Binding ShowCampaignsCommand}"
+                            Tag="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=Campaigns}"
+                            ToolTip="Chiến dịch" AutomationProperties.Name="Chiến dịch">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource SidebarIcon}" Text="&#xF0A1;" />
+                            <TextBlock Style="{StaticResource SidebarLabel}" Text="Chiến dịch" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource SidebarItem}" Command="{Binding ShowKeywordsCommand}"
+                            Tag="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=Keywords}"
+                            ToolTip="Từ khóa" AutomationProperties.Name="Từ khóa">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource SidebarIcon}" Text="&#xE522;" />
+                            <TextBlock Style="{StaticResource SidebarLabel}" Text="Từ khóa" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource SidebarItem}" Command="{Binding ShowWritingStylesCommand}"
+                            Tag="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=WritingStyles}"
+                            ToolTip="Bài viết mẫu" AutomationProperties.Name="Bài viết mẫu">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource SidebarIcon}" Text="&#xF5AD;" />
+                            <TextBlock Style="{StaticResource SidebarLabel}" Text="Bài viết mẫu" />
+                        </StackPanel>
+                    </Button>
+                    <Button Style="{StaticResource SidebarItem}" Command="{Binding ShowCrawlerCommand}"
+                            Tag="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=Crawler}"
+                            ToolTip="Crawler" AutomationProperties.Name="Crawler">
+                        <Grid>
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource SidebarIcon}" Text="&#xF717;" />
+                                <TextBlock Style="{StaticResource SidebarLabel}" Text="Crawler" />
+                            </StackPanel>
+                            <Ellipse Width="8" Height="8" Fill="{StaticResource SuccessBrush}" HorizontalAlignment="Right"
+                                     VerticalAlignment="Top" Margin="0,4,-6,0"
+                                     ToolTip="Đang crawl" AutomationProperties.Name="Đang crawl"
+                                     Visibility="{Binding Crawler.IsRunning, Converter={StaticResource BoolToVisibility}}" />
+                        </Grid>
+                    </Button>
+                    <ItemsControl ItemsSource="{Binding ComingSoon}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Button Style="{StaticResource SidebarItem}" IsEnabled="False" ToolTipService.ShowOnDisabled="True"
+                                        ToolTip="{Binding Title, StringFormat={}{0}: module đang được xây dựng.}"
+                                        AutomationProperties.Name="{Binding Title, StringFormat={}{0} (sắp có)}">
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Right" CornerRadius="3" Padding="6,1" Background="{StaticResource WarningBrush}"
+                                                VerticalAlignment="Center" Style="{StaticResource SidebarLabel}">
+                                            <TextBlock Text="Sắp có" FontSize="11" Foreground="{StaticResource OnPrimaryBrush}" />
+                                        </Border>
+                                        <TextBlock Style="{StaticResource SidebarIcon}" Text="{Binding Glyph}" />
+                                        <TextBlock Style="{StaticResource SidebarLabel}" Text="{Binding Title}" />
+                                    </DockPanel>
+                                </Button>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- Content -->
+        <DockPanel Grid.Row="1" Grid.Column="1" Margin="18,14,18,16">
+            <!-- Page header: title + subtitle, breadcrumb on the right -->
+            <DockPanel DockPanel.Dock="Top" Margin="2,0,2,12">
+                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center" Margin="16,0,0,0">
+                    <Button Style="{StaticResource BreadcrumbLink}" Command="{Binding ShowCampaignsCommand}" AutomationProperties.Name="Trang chủ">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource FaIcon}" Text="&#xF015;" FontSize="12" />
+                            <TextBlock Text="Trang chủ" Margin="5,0,0,0" />
+                        </StackPanel>
+                    </Button>
+                    <TextBlock Style="{StaticResource BreadcrumbText}" Text="&#xF105;" FontFamily="{StaticResource FontAwesomeSolid}"
+                               FontSize="11" Margin="8,1,8,0" Foreground="#BBBBBB" />
+                    <TextBlock Style="{StaticResource BreadcrumbText}" Text="{Binding PageTitle}" />
+                </StackPanel>
+                <StackPanel Orientation="Horizontal">
+                    <TextBlock Style="{StaticResource PageHeaderTitle}" Text="{Binding PageTitle}" />
+                    <TextBlock Style="{StaticResource PageHeaderSubtitle}" Text="{Binding PageSubtitle}" />
+                </StackPanel>
+            </DockPanel>
+
+            <!-- Khóa app khi chưa có cơ sở dữ liệu -->
+            <Border DockPanel.Dock="Top" Style="{StaticResource MessageBar}" Tag="True" Margin="0,0,0,12"
+                    Visibility="{Binding IsLocked, Converter={StaticResource BoolToVisibility}}">
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Left" Style="{StaticResource FaIcon}" Text="&#xF023;" Margin="0,0,10,0" VerticalAlignment="Top"
+                               Padding="0,2,0,0" />
+                    <StackPanel>
+                        <TextBlock Text="Chưa kết nối được cơ sở dữ liệu: app đang bị khóa, chỉ mở được Cài đặt → Cơ sở dữ liệu."
+                                   FontWeight="Medium" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding DatabaseMessage}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                    </StackPanel>
+                </DockPanel>
+            </Border>
+
+            <Border Style="{StaticResource PageCard}">
+                <Grid>
+                    <!-- Campaigns page -->
+                    <Grid Visibility="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=Campaigns}">
+                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource DatabaseCard}"
+                                        Visibility="{Binding IsDatabaseReady, Converter={StaticResource InverseBoolToVisibility}}" />
+
+                        <Grid Visibility="{Binding IsDatabaseReady, Converter={StaticResource BoolToVisibility}}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="400" MinWidth="320" />
+                                <ColumnDefinition Width="*" />
+                            </Grid.ColumnDefinitions>
+                            <Border BorderBrush="{StaticResource BorderLightBrush}" BorderThickness="0,0,1,0">
+                                <views:CampaignListView DataContext="{Binding Campaigns}" />
+                            </Border>
+                            <views:CampaignEditorView Grid.Column="1" DataContext="{Binding Campaigns.Editor}" />
+                        </Grid>
+                    </Grid>
+
+                    <!-- Keywords page -->
+                    <Grid Visibility="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=Keywords}">
+                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource DatabaseCard}"
+                                        Visibility="{Binding IsDatabaseReady, Converter={StaticResource InverseBoolToVisibility}}" />
+                        <views:KeywordsView DataContext="{Binding Keywords}"
+                                            Visibility="{Binding DataContext.IsDatabaseReady, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}" />
+                    </Grid>
+
+                    <!-- Writing styles page -->
+                    <Grid Visibility="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=WritingStyles}">
+                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource DatabaseCard}"
+                                        Visibility="{Binding IsDatabaseReady, Converter={StaticResource InverseBoolToVisibility}}" />
+                        <views:WritingStylesView DataContext="{Binding WritingStyles}"
+                                                 Visibility="{Binding DataContext.IsDatabaseReady, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}" />
+                    </Grid>
+
+                    <!-- Crawler page: kept alive while hidden, so a crawl continues on other pages -->
+                    <views:CrawlerView DataContext="{Binding Crawler}"
+                                       Visibility="{Binding DataContext.Page, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource PageIs}, ConverterParameter=Crawler}" />
+
+                    <!-- Settings page -->
+                    <views:SettingsView DataContext="{Binding Settings}"
+                                        Visibility="{Binding DataContext.Page, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource PageIs}, ConverterParameter=Settings}" />
+                </Grid>
+            </Border>
+        </DockPanel>
+        <views:ErrorToast x:Name="GlobalToast" Grid.RowSpan="2" Grid.ColumnSpan="2" Message="{Binding Message}" />
     </Grid>
 </Window>

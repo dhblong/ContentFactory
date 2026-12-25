@@ -4,16 +4,19 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ContentFactory.Settings.Application;
 using ContentFactory.Settings.Application.Contracts;
+using ContentFactory.Shell.Wpf.Services;
 
 namespace ContentFactory.Shell.Wpf.ViewModels;
 
 public sealed partial class AiSettingsViewModel : ObservableObject
 {
     private readonly IAiSettingsService _settings;
+    private readonly IDialogService _dialogs;
 
-    public AiSettingsViewModel(IAiSettingsService settings)
+    public AiSettingsViewModel(IAiSettingsService settings, IDialogService dialogs)
     {
         _settings = settings;
+        _dialogs = dialogs;
         foreach (var dto in settings.GetProviders())
         {
             Track(new AiProviderItemViewModel(dto));
@@ -98,8 +101,7 @@ public sealed partial class AiSettingsViewModel : ObservableObject
             var result = await _settings.TestAsync(item.ToDto(), CancellationToken.None);
             if (result.IsFailure)
             {
-                IsStatusError = true;
-                StatusMessage = "Không kiểm tra được: " + result.Error.Message;
+                SetError("Không kiểm tra được: " + result.Error.Message);
                 return;
             }
 
@@ -110,6 +112,10 @@ public sealed partial class AiSettingsViewModel : ObservableObject
             }
 
             StatusMessage = $"Kết nối thành công: {result.Value.Count} model.";
+        }
+        catch (Exception ex)
+        {
+            SetError($"Không kiểm tra được: {ex.Message}");
         }
         finally
         {
@@ -124,7 +130,19 @@ public sealed partial class AiSettingsViewModel : ObservableObject
     {
         var result = _settings.Save([.. Providers.Select(p => p.ToDto())]);
         IsStatusError = result.IsFailure;
-        StatusMessage = result.IsSuccess ? "Đã lưu." : result.Error.Message;
+        var message = result.IsSuccess ? "Đã lưu." : result.Error.Message;
+        StatusMessage = message;
+        if (result.IsFailure)
+        {
+            _dialogs.ShowError(message);
+        }
+    }
+
+    private void SetError(string message)
+    {
+        IsStatusError = true;
+        StatusMessage = message;
+        _dialogs.ShowError(message);
     }
 
     private void Track(AiProviderItemViewModel item)
