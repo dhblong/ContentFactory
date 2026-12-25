@@ -32,10 +32,10 @@ public sealed partial class CampaignEditorViewModel : ObservableObject
         this.service = service;
         this.dialogs = dialogs;
         Plan = new ArticlePlanViewModel(planner, keywords, service, dialogs, new ArticlePlanHost(
-            () => CampaignId, () => Name, CanEditTopics, () => Topics, SaveArticlesAsync));
+            () => CampaignId, () => Name, CanEditTopics, () => Topics, SaveArticlesAsync, ct => prompts.TitleStyleAsync(WritingStyleId, ct)));
         this.writing = writing;
         PromptSource? Source() => CampaignId is { } id ? new PromptSource(id, CurrentInput(), [.. Topics]) : null;
-        Prompts = new ArticlePromptsViewModel(prompts, dialogs, Source);
+        Prompts = new ArticlePromptsViewModel(prompts, dialogs, Source, new PromptFactsViewModel(CanEditTopics, SaveTopicFactsAsync));
         Written = new WrittenArticlesViewModel(writing, reviews, prompts, markup, keepAwake, dialogs, new WritingHost(Source, () => State, SaveUnsavedDetailsAsync, ChangeStateForWritingAsync));
     }
 
@@ -150,6 +150,27 @@ public sealed partial class CampaignEditorViewModel : ObservableObject
     }
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedProfile))]
+    public partial Guid? BusinessProfileId { get; private set; }
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SelectedProfile))]
+    public partial IReadOnlyList<BusinessProfileOption> ProfileOptions { get; private set; } = [BusinessProfileOption.None];
+
+    /// <summary>ComboBox gán null khi danh sách được nạp lại; bỏ qua để không mất lựa chọn đã lưu.</summary>
+    public BusinessProfileOption? SelectedProfile
+    {
+        get => ProfileOptions.FirstOrDefault(o => o.Id == BusinessProfileId);
+        set
+        {
+            if (value is not null)
+            {
+                BusinessProfileId = value.Id;
+            }
+        }
+    }
+
+    [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(AddTopicsCommand))]
     [NotifyPropertyChangedFor(nameof(PendingTopicLines))]
     public partial string TopicsInput { get; set; } = string.Empty;
@@ -202,6 +223,28 @@ public sealed partial class CampaignEditorViewModel : ObservableObject
         }
 
         StyleOptions = options;
+    }
+
+    partial void OnBusinessProfileIdChanging(Guid? value)
+    {
+        if (ProfileOptions.All(o => o.Id != value))
+        {
+            ProfileOptions = [.. ProfileOptions, new BusinessProfileOption(value, BusinessProfileOption.DeletedName)];
+        }
+    }
+
+    partial void OnBusinessProfileIdChanged(Guid? value) => MarkDirty();
+
+    /// <summary>Danh sách hồ sơ hiện có; chiến dịch trỏ tới hồ sơ đã xóa vẫn thấy được điều đó.</summary>
+    public void SetBusinessProfiles(IReadOnlyList<BusinessProfileOption> profiles)
+    {
+        List<BusinessProfileOption> options = [BusinessProfileOption.None, .. profiles];
+        if (options.All(o => o.Id != BusinessProfileId))
+        {
+            options.Add(new BusinessProfileOption(BusinessProfileId, BusinessProfileOption.DeletedName));
+        }
+
+        ProfileOptions = options;
     }
 
     public void StartNew()
@@ -329,6 +372,19 @@ public sealed partial class CampaignEditorViewModel : ObservableObject
         if (EditedArticle is { } article && await SaveArticlesAsync([article.ToInput()]))
         {
             EditedArticle = null;
+        }
+    }
+
+    private async Task<bool> SaveTopicFactsAsync(Guid topicId, TopicFactsDto facts) =>
+        CampaignId is { } id && await SaveUnsavedDetailsAsync()
+        && await ApplyAndNotifyAsync(await service.SetTopicFactsAsync(id, Version, topicId, facts, CancellationToken.None));
+
+    /// <summary>Ghép lại tab Prompt khi trang khác vừa sửa văn phong hoặc hồ sơ.</summary>
+    public void RefreshOpenTab()
+    {
+        if (SelectedTab == PromptsTab)
+        {
+            TabLoad = LoadTabAsync();
         }
     }
 
@@ -508,7 +564,7 @@ public sealed partial class CampaignEditorViewModel : ObservableObject
         return false;
     }
 
-    private CampaignDetailsInput CurrentInput() => new(Name, Goal, ContentType, Language, Tone, VariantsPerTopic, WritingStyleId);
+    private CampaignDetailsInput CurrentInput() => new(Name, Goal, ContentType, Language, Tone, VariantsPerTopic, WritingStyleId, BusinessProfileId);
 
     private void MarkDirty()
     {
@@ -537,6 +593,7 @@ public sealed partial class CampaignEditorViewModel : ObservableObject
             Tone = dto.Tone;
             VariantsPerTopic = dto.VariantsPerTopic;
             WritingStyleId = dto.WritingStyleId;
+            BusinessProfileId = dto.BusinessProfileId;
         }
         finally
         {
@@ -550,7 +607,7 @@ public sealed partial class CampaignEditorViewModel : ObservableObject
         Topics.Clear();
         foreach (var topic in dto.Topics)
         {
-            Topics.Add(new TopicItemViewModel(topic.Id, topic.Text, topic.Position + 1, topic.Plan));
+            Topics.Add(new TopicItemViewModel(topic.Id, topic.Text, topic.Position + 1, topic.Plan, topic.Facts));
         }
 
         Plan.UpdateScope();
@@ -578,6 +635,7 @@ public sealed partial class CampaignEditorViewModel : ObservableObject
             Tone = null;
             VariantsPerTopic = 1;
             WritingStyleId = null;
+            BusinessProfileId = null;
         }
         finally
         {

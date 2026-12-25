@@ -79,6 +79,14 @@ internal sealed class FakeAnalyzer : IStyleAnalyzer
         LastSamples = samples;
         return Error is null ? Task.FromResult(StyleGuide.Empty with { Tone = "thân thiện" }) : Task.FromException<StyleGuide>(Error);
     }
+
+    public StyleBrief? LastBrief { get; private set; }
+
+    public Task<StyleGuide> SuggestAsync(StyleBrief brief, AiModelChoice model, CancellationToken ct)
+    {
+        LastBrief = brief;
+        return AnalyzeAsync([], model, ct);
+    }
 }
 
 internal sealed class FakePages : IArticlePageSource

@@ -7,4 +7,5 @@ public sealed record CampaignDetails(
     string Language,
     string? Tone,
     int VariantsPerTopic,
-    Guid? WritingStyleId = null);
+    Guid? WritingStyleId = null,
+    Guid? BusinessProfileId = null);

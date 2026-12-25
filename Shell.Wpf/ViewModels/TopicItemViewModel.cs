@@ -2,7 +2,7 @@ using ContentFactory.Campaigns.Application.Contracts;
 
 namespace ContentFactory.Shell.Wpf.ViewModels;
 
-public sealed record TopicItemViewModel(Guid Id, string Text, int Number, ArticlePlanDto? Plan = null)
+public sealed record TopicItemViewModel(Guid Id, string Text, int Number, ArticlePlanDto? Plan = null, TopicFactsDto? Facts = null)
 {
     /// <summary>Intent, độ dài và từ khóa; null khi là chủ đề nhập tay chưa có kế hoạch.</summary>
     public string? SummaryText { get; } = Plan is null

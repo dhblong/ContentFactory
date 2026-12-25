@@ -28,7 +28,7 @@ public sealed record ArticlePromptSettings(
     int Variants,
     string Seed);
 
-/// <summary>Chủ đề nhập tay chỉ có <see cref="Title"/>.</summary>
+/// <summary>Chủ đề nhập tay chỉ có <see cref="Title"/>. <see cref="Facts"/>: khối thông tin thật đã ghép sẵn; trống thì prompt không có khối này.</summary>
 public sealed record ArticlePromptInput(
     string Title,
     string? MainKeyword = null,
@@ -36,7 +36,8 @@ public sealed record ArticlePromptInput(
     ArticlePromptIntent? Intent = null,
     string? Reader = null,
     int? WordCount = null,
-    string? Notes = null);
+    string? Notes = null,
+    string? Facts = null);
 
 /// <summary><see cref="Article"/> và <see cref="Variant"/> đếm từ 0.</summary>
 public sealed record ArticlePrompt(int Article, int Variant, string System, string User)
@@ -91,6 +92,7 @@ public sealed class ArticlePromptBuilder(PromptEngineService engine) : IArticleP
         ["secondary_keywords"] = string.Join('\n', (article.SecondaryKeywords ?? []).Select(k => $"- {k}")),
         ["word_count"] = article.WordCount?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
         ["notes"] = article.Notes ?? "",
+        ["facts"] = article.Facts ?? "",
     };
 
     private static string Indent(string text) => text.Trim().Contains('\n', StringComparison.Ordinal)

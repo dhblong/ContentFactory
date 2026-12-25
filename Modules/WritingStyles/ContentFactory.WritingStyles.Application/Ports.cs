@@ -31,6 +31,10 @@ public interface IStyleAnalyzer
 {
     /// <exception cref="AiException">AI lỗi hoặc trả lời không dùng được.</exception>
     Task<StyleGuide> AnalyzeAsync(IReadOnlyList<string> samples, AiModelChoice model, CancellationToken ct);
+
+    /// <summary>Không có bài mẫu nên mục câu ví dụ luôn trống.</summary>
+    /// <exception cref="AiException">AI lỗi hoặc trả lời không dùng được.</exception>
+    Task<StyleGuide> SuggestAsync(StyleBrief brief, AiModelChoice model, CancellationToken ct);
 }
 
 /// <summary>Lấy tiêu đề và nội dung bài viết từ tệp hoặc trang web.</summary>

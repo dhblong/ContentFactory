@@ -23,7 +23,8 @@ ContentFactory.sln
 │   ├── PublishingExport/       # Chưa làm
 │   ├── SeoAudit/               # Chấm SEO
 │   ├── Settings/               # config.xml: MariaDB, AI, giá token
-│   └── WritingStyles/          # Bài viết mẫu và quy tắc văn phong
+│   ├── WritingStyles/          # Bài viết mẫu và quy tắc văn phong
+│   └── BusinessFacts/          # Hồ sơ thông tin thật và phần chọn mục cho từng bài
 ├── Shared/
 │   ├── ContentFactory.Ai/                      # Gọi Claude, Gemini, AI kiểu OpenAI
 │   ├── ContentFactory.BuildingBlocks/          # Result, Error, kiểu dùng chung
@@ -46,6 +47,7 @@ Các module không tham chiếu lẫn nhau; `tests/ContentFactory.ArchitectureTe
 | Đợt 1: nhóm từ khóa → danh sách bài → prompt | Xong | `2026-12-25-article-plan-design.md` |
 | Đợt 2: AI viết bài hàng loạt | Xong, chưa thử với AI thật | `2026-12-25-mass-writing-design.md` |
 | Đợt 3: AI chấm văn phong, người dùng duyệt | Xong, chưa thử với AI thật | `2026-12-25-article-review-design.md` |
+| Hồ sơ thông tin thật | Xong, chưa thử với AI thật | `2026-12-25-business-facts-design.md` |
 
 Test MariaDB chỉ chạy khi có biến môi trường `CF_TEST_MARIADB`.
 

@@ -1,4 +1,5 @@
 using ContentFactory.Ai;
+using ContentFactory.BusinessFacts.Infrastructure;
 using ContentFactory.Campaigns.Infrastructure;
 using ContentFactory.ContentGeneration.Infrastructure;
 using ContentFactory.Crawler.Infrastructure;
@@ -44,7 +45,8 @@ public static class CompositionRoot
             .AddSeoAuditModule()
             .AddGoogleServicesModule()
             .AddKeywordsModule()
-            .AddWritingStylesModule();
+            .AddWritingStylesModule()
+            .AddBusinessFactsModule();
         services.AddMarkup();
 
         // Modules never reference each other: the keyword bank reaches Google and the AI settings through these adapters.
@@ -70,6 +72,7 @@ public static class CompositionRoot
         services.AddSingleton<CrawlerViewModel>();
         services.AddSingleton<KeywordsViewModel>();
         services.AddSingleton<WritingStylesViewModel>();
+        services.AddSingleton<BusinessFactsViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddTransient<MainWindow>();
 

@@ -53,7 +53,7 @@ internal sealed class FakeCampaignService : ICampaignService
         Run(nameof(CreateAsync), () => _store[Guid.Empty] = New(input), moveFromEmpty: true);
 
     public Task<Result<CampaignDto>> UpdateDetailsAsync(Guid id, int expectedVersion, CampaignDetailsInput input, CancellationToken ct) =>
-        Run(nameof(UpdateDetailsAsync), () => Bump(id, expectedVersion, c => c with { Name = input.Name, Goal = input.Goal, ContentType = input.ContentType, Language = input.Language, Tone = input.Tone, VariantsPerTopic = input.VariantsPerTopic, WritingStyleId = input.WritingStyleId }));
+        Run(nameof(UpdateDetailsAsync), () => Bump(id, expectedVersion, c => c with { Name = input.Name, Goal = input.Goal, ContentType = input.ContentType, Language = input.Language, Tone = input.Tone, VariantsPerTopic = input.VariantsPerTopic, WritingStyleId = input.WritingStyleId, BusinessProfileId = input.BusinessProfileId }));
 
     public async Task<Result<TopicImportResult>> AddTopicsAsync(Guid id, int expectedVersion, string text, CancellationToken ct)
     {
@@ -81,6 +81,11 @@ internal sealed class FakeCampaignService : ICampaignService
                 .. articles.Where(a => a.TopicId is null).Select((a, i) => new TopicDto(Guid.NewGuid(), a.Title, c.Topics.Count + i, a.Plan)),
             ],
         }));
+
+    public Task<int> CountByBusinessProfileAsync(Guid profileId, CancellationToken ct) => Task.FromResult(_store.Values.Count(c => c.BusinessProfileId == profileId));
+
+    public Task<Result<CampaignDto>> SetTopicFactsAsync(Guid id, int expectedVersion, Guid topicId, TopicFactsDto facts, CancellationToken ct) =>
+        Run(nameof(SetTopicFactsAsync), () => Bump(id, expectedVersion, c => c with { Topics = [.. c.Topics.Select(t => t.Id == topicId ? t with { Facts = facts } : t)] }));
 
     public Task<Result<CampaignDto>> RemoveTopicAsync(Guid id, int expectedVersion, Guid topicId, CancellationToken ct) =>
         Run(nameof(RemoveTopicAsync), () => Bump(id, expectedVersion, c => c with { Topics = [.. c.Topics.Where(t => t.Id != topicId)] }));
@@ -169,7 +174,7 @@ internal sealed class FakeCampaignService : ICampaignService
     private CampaignDto New(CampaignDetailsInput input)
     {
         _now = _now.AddMinutes(1);
-        return new CampaignDto(Guid.NewGuid(), input.Name, input.Goal, input.ContentType, input.Language, input.Tone, input.VariantsPerTopic, CampaignState.Draft, [], _now, _now, 0, true, input.WritingStyleId);
+        return new CampaignDto(Guid.NewGuid(), input.Name, input.Goal, input.ContentType, input.Language, input.Tone, input.VariantsPerTopic, CampaignState.Draft, [], _now, _now, 0, true, input.WritingStyleId, input.BusinessProfileId);
     }
 
     private sealed class ConflictSignal : Exception;

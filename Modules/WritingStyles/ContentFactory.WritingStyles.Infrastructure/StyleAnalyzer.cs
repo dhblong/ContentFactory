@@ -8,11 +8,23 @@ namespace ContentFactory.WritingStyles.Infrastructure;
 
 public sealed partial class StyleAnalyzer(IEnumerable<IAiJsonClient> clients) : IStyleAnalyzer
 {
-    public async Task<StyleGuide> AnalyzeAsync(IReadOnlyList<string> samples, AiModelChoice model, CancellationToken ct)
+    public Task<StyleGuide> AnalyzeAsync(IReadOnlyList<string> samples, AiModelChoice model, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(samples);
         ArgumentNullException.ThrowIfNull(model);
-        var json = await AiJson.CallAsync<StyleReply>(clients, model, StylePrompt.Build(samples, model.Kind), StylePrompt.Schema, ct);
+        return AskAsync(StylePrompt.Build(samples, model.Kind), samples, model, ct);
+    }
+
+    public Task<StyleGuide> SuggestAsync(StyleBrief brief, AiModelChoice model, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(brief);
+        ArgumentNullException.ThrowIfNull(model);
+        return AskAsync(StylePrompt.BuildSuggestion(brief, model.Kind), [], model, ct);
+    }
+
+    private async Task<StyleGuide> AskAsync(string prompt, IReadOnlyList<string> samples, AiModelChoice model, CancellationToken ct)
+    {
+        var json = await AiJson.CallAsync<StyleReply>(clients, model, prompt, StylePrompt.Schema, ct);
         var guide = Read(json, [.. samples.Select(Plain)]);
         return guide is null || guide == StyleGuide.Empty
             ? throw new AiException($"{model.Name} không trả về văn phong hợp lệ. Hãy thử lại hoặc chọn AI khác.")

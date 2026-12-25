@@ -109,9 +109,9 @@
                                                 <DockPanel>
                                                     <CheckBox DockPanel.Dock="Left" MinWidth="0" Margin="0,0,8,0" VerticalAlignment="Center" IsChecked="{Binding Included}"
                                                               ToolTip="Dùng bài này khi phân tích" AutomationProperties.Name="{Binding Title}" />
-                                                    <Button DockPanel.Dock="Right" Style="{StaticResource BtnDanger}" Margin="6,0,8,0" Content="Xóa"
+                                                    <Button DockPanel.Dock="Right" Style="{StaticResource BtnDanger}" Margin="6,0,8,0" VerticalAlignment="Center" Content="Xóa"
                                                             Command="{Binding DataContext.Selected.DeleteSampleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
-                                                    <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="8,0,0,0" Content="Xem / sửa"
+                                                    <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="8,0,0,0" VerticalAlignment="Center" Content="Xem / sửa"
                                                             Command="{Binding DataContext.Selected.EditSampleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}" CommandParameter="{Binding}" />
                                                     <StackPanel VerticalAlignment="Center">
                                                         <TextBlock Text="{Binding Title}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}" />
@@ -164,6 +164,17 @@
 
                 <TabItem Header="Quy tắc văn phong">
                     <DockPanel Margin="0,12,0,0">
+                        <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Mô tả giọng văn anh muốn (không bắt buộc)" Margin="0,0,0,4" />
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource BtnSuccess}" Margin="8,0,0,0" VerticalAlignment="Top" Content="AI gợi ý quy tắc"
+                                        Command="{Binding Selected.SuggestCommand}" />
+                                <TextBox Text="{Binding Selected.Brief, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="Wrap" MaxLength="2000"
+                                         MinHeight="52" MaxHeight="110" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Mô tả giọng văn" />
+                            </DockPanel>
+                            <TextBlock Style="{StaticResource HintText}" Margin="0,2,0,0" TextWrapping="Wrap"
+                                       Text="Ví dụ: xưng em, gọi anh/chị; thân thiện như người bán hàng lâu năm; câu ngắn. Không cần bài mẫu. Mục đã có chữ sẽ không bị ghi đè." />
+                        </StackPanel>
                         <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
                             <Button Style="{StaticResource PrimaryButton}" Margin="0,0,8,4" Content="Lưu quy tắc" Command="{Binding Selected.SaveGuideCommand}" />
                             <WrapPanel Visibility="{Binding Selected.HasProposals, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
@@ -188,7 +199,7 @@
                                                     <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="8,0,0,0" VerticalAlignment="Top" Content="Dùng bản này"
                                                             Command="{Binding UseProposalCommand}" />
                                                     <StackPanel>
-                                                        <TextBlock Text="Bản AI vừa phân tích" FontWeight="Medium" />
+                                                        <TextBlock Text="Bản AI đề xuất" FontWeight="Medium" />
                                                         <TextBlock Text="{Binding Proposed}" TextWrapping="Wrap" Margin="0,2,0,0" />
                                                     </StackPanel>
                                                 </DockPanel>

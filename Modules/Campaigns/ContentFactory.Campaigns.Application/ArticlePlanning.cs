@@ -17,7 +17,7 @@ public sealed record ArticleSuggestion(int? Known, string Title, CampaignArticle
 public interface IArticlePlanner
 {
     /// <exception cref="AiException">AI lỗi hoặc trả lời không dùng được.</exception>
-    Task<IReadOnlyList<ArticleSuggestion>> SuggestAsync(IReadOnlyList<string> keywords, IReadOnlyList<string> knownArticles, AiModelChoice model, CancellationToken ct);
+    Task<IReadOnlyList<ArticleSuggestion>> SuggestAsync(IReadOnlyList<string> keywords, IReadOnlyList<string> knownArticles, string titleStyle, AiModelChoice model, CancellationToken ct);
 }
 
 public interface IArticlePlanningService
@@ -28,7 +28,8 @@ public interface IArticlePlanningService
     /// Nhờ AI chia từ khóa thành từng bài, 250 từ một lần; lô sau biết các bài của lô trước. Không lưu gì.
     /// Mỗi từ thuộc nhiều nhất một bài. Lô lỗi có <see cref="ArticlePlanLot.Error"/> và các lô sau vẫn chạy.
     /// </summary>
-    IAsyncEnumerable<ArticlePlanLot> PlanAsync(IReadOnlyList<string> keywords, IReadOnlyList<string> knownArticles, AiModelChoice model, CancellationToken ct);
+    /// <param name="titleStyle">Quy tắc văn phong cho tiêu đề gợi ý; trống khi chiến dịch chưa có văn phong.</param>
+    IAsyncEnumerable<ArticlePlanLot> PlanAsync(IReadOnlyList<string> keywords, IReadOnlyList<string> knownArticles, string titleStyle, AiModelChoice model, CancellationToken ct);
 }
 
 public static class ArticleDefaults
@@ -48,7 +49,7 @@ public sealed class ArticlePlanningService(IArticlePlanner planner, IEnabledAiMo
     public IReadOnlyList<AiModelChoice> ListAiModels() => models.ListEnabled();
 
     public async IAsyncEnumerable<ArticlePlanLot> PlanAsync(
-        IReadOnlyList<string> keywords, IReadOnlyList<string> knownArticles, AiModelChoice model, [EnumeratorCancellation] CancellationToken ct)
+        IReadOnlyList<string> keywords, IReadOnlyList<string> knownArticles, string titleStyle, AiModelChoice model, [EnumeratorCancellation] CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(keywords);
         ArgumentNullException.ThrowIfNull(knownArticles);
@@ -63,7 +64,7 @@ public sealed class ArticlePlanningService(IArticlePlanner planner, IEnabledAiMo
             string? error = null;
             try
             {
-                articles = Merge(await planner.SuggestAsync(lot, titles, model, ct), titles, lot.Length, start);
+                articles = Merge(await planner.SuggestAsync(lot, titles, titleStyle, model, ct), titles, lot.Length, start);
             }
             catch (AiException ex)
             {

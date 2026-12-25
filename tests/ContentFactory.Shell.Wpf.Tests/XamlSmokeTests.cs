@@ -374,6 +374,95 @@ public sealed class XamlSmokeTests
         vm.Selected.AnalyzeCommand.ExecuteAsync(null).GetAwaiter().GetResult();
         Render(view);
         Assert.True(IsShown(view, "Xưng hô"));
+        Assert.True(IsShown(view, "Mô tả giọng văn"));
+    });
+
+    [Fact]
+    public void Sample_row_buttons_keep_their_size_when_a_score_appears() => WpfUiThread.Run(() =>
+    {
+        var service = new FakeWritingStyleService();
+        service.Seed("Tư vấn", null, "Cách chọn đèn ngủ");
+        var vm = new WritingStylesViewModel(service, new FakeDialogService(), EditorVm.NoReview());
+        vm.LoadCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        var view = new WritingStylesView { DataContext = vm };
+        Render(view);
+        Size[] Sizes() => [.. Descendants<System.Windows.Controls.Button>(view).Where(b => b.Content is "Xóa" or "Xem / sửa").Select(b => b.RenderSize)];
+        var before = Sizes();
+        Assert.Equal(2, before.Length);
+
+        vm.Selected!.Samples[0].ScoreText = string.Join(", ", Enumerable.Repeat("62 điểm · Xưng hô sai, Mở bài gần đúng", 12));
+        Render(view);
+
+        Assert.Equal(before, Sizes());
+    });
+
+    [Fact]
+    public void Business_facts_view_shows_facts_form_info_and_drafts() => WpfUiThread.Run(() =>
+    {
+        var service = new FakeBusinessFactService();
+        service.Seed(
+            "F20 Decor",
+            new(ContentFactory.BusinessFacts.Application.FactKind.Product, "Đèn ngủ gỗ sồi", "Giá 450.000–690.000đ, cao 32 cm, bảo hành 12 tháng", "đèn ngủ, đèn đầu giường", "https://f20.vn/den", new DateOnly(2027, 3, 31)),
+            new(ContentFactory.BusinessFacts.Application.FactKind.Policy, "Khuyến mãi tháng 11", "Giảm 10%", "", null, new DateOnly(2026, 11, 30)));
+        var vm = new BusinessFactsViewModel(service, new FakeWritingStyleService(), new FakeCampaignService(), new FakeDialogService());
+        vm.LoadCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        var view = new BusinessFactsView { DataContext = vm };
+        Render(view);
+        Assert.True(IsShown(view, "Đèn ngủ gỗ sồi"));
+        Assert.False(IsShown(view, "Tên mục thông tin"));
+
+        vm.Selected!.EditFactCommand.Execute(vm.Selected.Facts[0]);
+        Render(view);
+        Assert.True(IsShown(view, "Kiểm tra lại trước ngày"));
+
+        vm.Selected.SelectedTab = 1;
+        Render(view);
+        Assert.True(IsShown(view, "Điều không được viết"));
+
+        vm.Selected.SelectedTab = 2;
+        Render(view);
+        Assert.True(IsShown(view, "Nội dung tài liệu"));
+        vm.Selected.Document = "x";
+        service.Lots.Enqueue(new(1, 1, [new(ContentFactory.BusinessFacts.Application.FactKind.Product, "Đèn ngủ gỗ sồi", "Giá 500.000đ", "đèn ngủ", "Đèn ngủ gỗ sồi giá 500k", ["500000"])], 1, null));
+        vm.Selected.ExtractCommand.ExecuteAsync(null).GetAwaiter().GetResult();
+        Render(view);
+        Assert.False(IsShown(view, "Nội dung tài liệu"));
+        Assert.True(IsShown(view, "Dùng cho"));
+    });
+
+    [Fact]
+    public void Prompt_tab_shows_the_facts_of_the_selected_article() => WpfUiThread.Run(() =>
+    {
+        var facts = new FakeBusinessFactService();
+        var profile = facts.Seed(
+            "F20 Decor",
+            new(ContentFactory.BusinessFacts.Application.FactKind.Product, "Đèn ngủ gỗ sồi", "Giá 450.000đ", "đèn ngủ", null, null),
+            new(ContentFactory.BusinessFacts.Application.FactKind.Policy, "Khuyến mãi", "Giảm 10%", "", null, new DateOnly(2026, 11, 30)));
+        var service = new FakeCampaignService();
+        var editor = EditorVm.Create(service, new FakeDialogService(), facts: facts);
+        var campaign = service.CreateAsync(new CampaignDetailsInput("Đèn ngủ", null, CampaignContentType.Seo, "vi", null, 1, null, profile.Id), default).GetAwaiter().GetResult().Value;
+        service.AddTopicsAsync(campaign.Id, 0, "Cách chọn đèn ngủ\nMẹo dọn nhà", default).GetAwaiter().GetResult();
+        editor.SetBusinessProfiles([new(profile.Id, profile.Name)]);
+        editor.LoadAsync(campaign.Id).GetAwaiter().GetResult();
+        var view = new CampaignEditorView { DataContext = editor };
+        Render(view);
+        Assert.True(IsShown(view, "Hồ sơ thông tin"));
+
+        editor.SelectedTab = CampaignEditorViewModel.PromptsTab;
+        WpfUiThread.Wait(editor.TabLoad);
+        Render(view);
+        Assert.True(IsShown(view, "Chọn mục để ghim cho bài này"));
+        Assert.Contains(Descendants<System.Windows.Controls.Button>(view), b => b.Content is "Bỏ" && b.IsEnabled);
+    });
+
+    [Fact]
+    public void Campaign_setup_dialog_loads() => WpfUiThread.Run(() =>
+    {
+        var setup = new CampaignSetupViewModel("Đèn ngủ", [new(Guid.NewGuid(), "Tư vấn")], [new(Guid.NewGuid(), "F20"), new(Guid.NewGuid(), "Khác")]);
+        var dialog = new CampaignSetupDialog(setup);
+        Render((FrameworkElement)dialog.Content);
+        Assert.Equal(("Tư vấn", "Không chọn"), (setup.Style.Name, setup.Profile.Name));
+        dialog.Close();
     });
 
     [Fact]
@@ -384,7 +473,7 @@ public sealed class XamlSmokeTests
             list,
             CrawlerVm.Create(new FakeCrawler(), new FakeCampaignService(), new FakeDialogService()),
             new KeywordsViewModel(new FakeKeywordService(), new FakeDialogService()),
-            new WritingStylesViewModel(new FakeWritingStyleService(), new FakeDialogService(), EditorVm.NoReview()),
+            new WritingStylesViewModel(new FakeWritingStyleService(), new FakeDialogService(), EditorVm.NoReview()), EditorVm.Facts(),
             new DatabaseStartup(new ScriptedMigrator(Result.Success()), new FakeSettingsService()),
             () => new SettingsViewModel(new DatabaseSettingsViewModel(new FakeSettingsService()), new AiSettingsViewModel(new FakeAiSettingsService(), new FakeDialogService())));
         var toastService = new WpfToastService();
@@ -402,6 +491,8 @@ public sealed class XamlSmokeTests
         main.ShowKeywordsCommand.Execute(null);
         Render((FrameworkElement)window.Content);
         main.ShowWritingStylesCommand.Execute(null);
+        Render((FrameworkElement)window.Content);
+        main.ShowBusinessFactsCommand.Execute(null);
         Render((FrameworkElement)window.Content);
         window.Close();
     });
@@ -479,6 +570,11 @@ public sealed class XamlSmokeTests
             || Enumerable.Range(0, System.Windows.Media.VisualTreeHelper.GetChildrenCount(root))
                 .Any(i => IsShown(System.Windows.Media.VisualTreeHelper.GetChild(root, i), automationName));
     }
+
+    private static IEnumerable<T> Descendants<T>(DependencyObject root) =>
+        Enumerable.Range(0, System.Windows.Media.VisualTreeHelper.GetChildrenCount(root))
+            .Select(i => System.Windows.Media.VisualTreeHelper.GetChild(root, i))
+            .SelectMany(c => c is T match ? Descendants<T>(c).Prepend(match) : Descendants<T>(c));
 
     private static void Render(FrameworkElement element)
     {

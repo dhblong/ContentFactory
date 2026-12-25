@@ -92,4 +92,13 @@ internal sealed class FakeWritingStyleService : IWritingStyleService
         await (Gate?.Task.WaitAsync(ct) ?? Task.CompletedTask);
         return Reply(() => new StyleAnalysis(Analysis, Samples[styleId].Count(s => s.Included), Shortened));
     }
+
+    public StyleBrief? LastBrief { get; private set; }
+
+    public async Task<Result<StyleGuide>> SuggestAsync(StyleBrief brief, AiModelChoice model, CancellationToken ct)
+    {
+        LastBrief = brief;
+        await (Gate?.Task.WaitAsync(ct) ?? Task.CompletedTask);
+        return Reply(() => Analysis);
+    }
 }

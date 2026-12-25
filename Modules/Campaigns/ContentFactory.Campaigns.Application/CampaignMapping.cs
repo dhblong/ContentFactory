@@ -12,7 +12,7 @@ public static class CampaignMapping
     public static CampaignState ToContract(this CampaignStatus value) => Enum.Parse<CampaignState>(value.ToString());
 
     public static CampaignDetails ToDomain(this CampaignDetailsInput input) =>
-        new(input.Name, input.Goal, input.ContentType.ToDomain(), input.Language, input.Tone, input.VariantsPerTopic, input.WritingStyleId);
+        new(input.Name, input.Goal, input.ContentType.ToDomain(), input.Language, input.Tone, input.VariantsPerTopic, input.WritingStyleId, input.BusinessProfileId);
 
     public static ArticlePlanDto ToDto(this ArticlePlan plan) =>
         new(plan.MainKeyword, plan.SecondaryKeywords, Enum.Parse<CampaignArticleIntent>(plan.Intent.ToString()), plan.Reader, plan.WordCount, plan.Notes);
@@ -29,12 +29,13 @@ public static class CampaignMapping
         campaign.Tone,
         campaign.VariantsPerTopic,
         campaign.Status.ToContract(),
-        [.. campaign.Topics.Select(t => new TopicDto(t.Id, t.Text, t.Position, t.Plan?.ToDto()))],
+        [.. campaign.Topics.Select(t => new TopicDto(t.Id, t.Text, t.Position, t.Plan?.ToDto(), t.Facts is { } f ? new TopicFactsDto(f.Pinned, f.Excluded) : null))],
         campaign.CreatedAt,
         campaign.UpdatedAt,
         version,
         campaign.CanDelete,
-        campaign.WritingStyleId);
+        campaign.WritingStyleId,
+        campaign.BusinessProfileId);
 
     public static CampaignSummaryDto ToSummary(this Campaign campaign) => new(
         campaign.Id,

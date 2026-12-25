@@ -108,4 +108,19 @@ public sealed class WritingStyleServiceTests
         _pages.Reply = Result.Failure<ArticlePage>(new Error("x", "Trang trả về lỗi 404."));
         Assert.Equal("Trang trả về lỗi 404.", (await Service.ReadUrlAsync("https://a.vn", _ct)).Error.Message);
     }
+
+    [Fact]
+    public async Task Suggestions_need_no_samples_save_nothing_and_report_errors()
+    {
+        await Service.CreateAsync("a", _ct);
+        var brief = new StyleBrief("a", "  xưng em  ", StyleGuide.Empty);
+
+        Assert.Equal("thân thiện", (await Service.SuggestAsync(brief, Gemini, _ct)).Value.Tone);
+        Assert.Equal("xưng em", _analyzer.LastBrief!.Description);
+        Assert.Equal(StyleGuide.Empty, _repository.Styles[0].Guide);
+        Assert.Equal(WritingStyleErrors.BriefTooLong, (await Service.SuggestAsync(brief with { Description = new string('a', 2_001) }, Gemini, _ct)).Error);
+
+        _analyzer.Error = new AiException("Gemini lỗi: 401");
+        Assert.Equal("Gemini lỗi: 401", (await Service.SuggestAsync(brief, Gemini, _ct)).Error.Message);
+    }
 }

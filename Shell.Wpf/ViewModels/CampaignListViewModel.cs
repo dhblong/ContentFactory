@@ -131,7 +131,14 @@ public sealed partial class CampaignListViewModel : ObservableObject
             return false;
         }
 
-        var created = await _service.CreateAsync(new CampaignDetailsInput(groupName, null, CampaignContentType.Seo, "vi", null, 1), CancellationToken.None);
+        var setup = new CampaignSetupViewModel(groupName, Editor.StyleOptions, Editor.ProfileOptions);
+        if (setup.HasChoices && !_dialogs.AskCampaignSetup(setup))
+        {
+            return false;
+        }
+
+        var details = new CampaignDetailsInput(groupName, null, CampaignContentType.Seo, "vi", null, 1, setup.Style.Id, setup.Profile.Id);
+        var created = await _service.CreateAsync(details, CancellationToken.None);
         if (created.IsFailure)
         {
             _dialogs.ShowError(created.Error.Message);

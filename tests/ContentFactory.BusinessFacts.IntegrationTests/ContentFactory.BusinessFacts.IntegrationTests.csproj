@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Dapper" />
+    <PackageReference Include="Microsoft.Extensions.Configuration" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Modules\BusinessFacts\ContentFactory.BusinessFacts.Infrastructure\ContentFactory.BusinessFacts.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\Shared\ContentFactory.Persistence.MariaDb\ContentFactory.Persistence.MariaDb.csproj" />
+  </ItemGroup>
+</Project>

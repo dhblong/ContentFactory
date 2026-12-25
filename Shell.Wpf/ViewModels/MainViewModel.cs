@@ -16,6 +16,7 @@ public sealed partial class MainViewModel : ObservableObject
         CrawlerViewModel crawler,
         KeywordsViewModel keywords,
         WritingStylesViewModel writingStyles,
+        BusinessFactsViewModel businessFacts,
         DatabaseStartup startup,
         Func<SettingsViewModel> settingsFactory)
     {
@@ -23,6 +24,7 @@ public sealed partial class MainViewModel : ObservableObject
         Crawler = crawler;
         Keywords = keywords;
         WritingStyles = writingStyles;
+        BusinessFacts = businessFacts;
         this.startup = startup;
         this.settingsFactory = settingsFactory;
         Crawler.CampaignOpener = OpenCampaignAsync;
@@ -31,6 +33,9 @@ public sealed partial class MainViewModel : ObservableObject
         Campaigns.Editor.Plan.SettingsOpener = ShowSettings;
         Campaigns.Editor.Written.SettingsOpener = ShowSettings;
         WritingStyles.SettingsOpener = ShowSettings;
+        BusinessFacts.SettingsOpener = ShowSettings;
+        BusinessFacts.ProfilesChanged += (_, _) =>
+            Campaigns.Editor.SetBusinessProfiles([.. BusinessFacts.Profiles.Select(p => new BusinessProfileOption(p.Id, p.Name))]);
         WritingStyles.StylesChanged += (_, _) =>
             Campaigns.Editor.SetWritingStyles([.. WritingStyles.Styles.Select(s => new WritingStyleOption(s.Id, s.Name))]);
     }
@@ -45,6 +50,8 @@ public sealed partial class MainViewModel : ObservableObject
     public KeywordsViewModel Keywords { get; }
 
     public WritingStylesViewModel WritingStyles { get; }
+
+    public BusinessFactsViewModel BusinessFacts { get; }
 
     public IReadOnlyList<NavItem> ComingSoon { get; } =
     [
@@ -61,6 +68,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         AppPage.Keywords => "Từ khóa",
         AppPage.WritingStyles => "Bài viết mẫu",
+        AppPage.BusinessFacts => "Hồ sơ thông tin",
         AppPage.Crawler => "Crawler",
         AppPage.Settings => "Cài đặt",
         _ => "Chiến dịch",
@@ -69,6 +77,7 @@ public sealed partial class MainViewModel : ObservableObject
     public string PageSubtitle => Page switch
     {
         AppPage.Keywords => "Kho từ khóa chung · lượng tìm kiếm toàn Việt Nam, tiếng Việt",
+        AppPage.BusinessFacts => "Sản phẩm, giá, chính sách và kinh nghiệm thật để AI dùng khi viết bài",
         AppPage.WritingStyles => "Bài mẫu để AI rút ra văn phong, dùng khi viết và chấm bài",
         AppPage.Crawler => "Quét website và chấm điểm SEO",
         AppPage.Settings => "Cơ sở dữ liệu và AI lưu trong config.xml · OAuth Google mã hóa theo tài khoản Windows",
@@ -88,7 +97,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLocked))]
-    [NotifyCanExecuteChangedFor(nameof(ShowCampaignsCommand), nameof(ShowKeywordsCommand), nameof(ShowWritingStylesCommand), nameof(ShowCrawlerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ShowCampaignsCommand), nameof(ShowKeywordsCommand), nameof(ShowWritingStylesCommand), nameof(ShowBusinessFactsCommand), nameof(ShowCrawlerCommand))]
     public partial bool IsDatabaseReady { get; private set; }
 
     /// <summary>Chưa có cơ sở dữ liệu: chỉ được mở Cài đặt → Cơ sở dữ liệu.</summary>
@@ -137,8 +146,9 @@ public sealed partial class MainViewModel : ObservableObject
         CanRetry = status.State == DatabaseState.Failed;
         if (IsDatabaseReady)
         {
-            // Trước chiến dịch: form chiến dịch cần danh sách văn phong để hiện tên.
+            // Trước chiến dịch: form chiến dịch cần danh sách văn phong và hồ sơ để hiện tên.
             await WritingStyles.LoadCommand.ExecuteAsync(null);
+            await BusinessFacts.LoadCommand.ExecuteAsync(null);
             await Campaigns.LoadCommand.ExecuteAsync(null);
             await Keywords.LoadCommand.ExecuteAsync(null);
         }
@@ -165,6 +175,7 @@ public sealed partial class MainViewModel : ObservableObject
         CloseSettings();
         Campaigns.Editor.Plan.RefreshAiModels();
         Campaigns.Editor.Written.RefreshAiModels();
+        Campaigns.Editor.RefreshOpenTab();
         Page = AppPage.Campaigns;
     }
 
@@ -192,6 +203,19 @@ public sealed partial class MainViewModel : ObservableObject
         CloseSettings();
         WritingStyles.RefreshAiModels();
         Page = AppPage.WritingStyles;
+    }
+
+    [RelayCommand(CanExecute = nameof(CanNavigate))]
+    private void ShowBusinessFacts()
+    {
+        if (IsLocked)
+        {
+            return;
+        }
+
+        CloseSettings();
+        BusinessFacts.RefreshAiModels();
+        Page = AppPage.BusinessFacts;
     }
 
     [RelayCommand(CanExecute = nameof(CanNavigate))]

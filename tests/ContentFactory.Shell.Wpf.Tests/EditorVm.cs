@@ -16,9 +16,12 @@ internal static class EditorVm
 {
     public static CampaignEditorViewModel Create(
         ICampaignService service, IDialogService dialogs, FakeKeywordService? keywords = null, FakeArticlePlanner? planner = null, FakePromptBuilder? prompts = null, FakeWritingStyleService? styles = null,
-        IArticleWritingService? writing = null, FakeKeepAwake? keepAwake = null, IArticleReviewService? reviews = null) =>
-        new(service, dialogs, keywords ?? new(), planner ?? new(), new ArticlePromptComposer(prompts ?? new(), styles ?? new()), writing ?? NoWriting(), reviews ?? NoReview(),
+        IArticleWritingService? writing = null, FakeKeepAwake? keepAwake = null, IArticleReviewService? reviews = null, FakeBusinessFactService? facts = null) =>
+        new(service, dialogs, keywords ?? new(), planner ?? new(), new ArticlePromptComposer(prompts ?? new(), styles ?? new(), facts ?? new()), writing ?? NoWriting(), reviews ?? NoReview(),
             new ServiceCollection().AddMarkup().BuildServiceProvider().GetRequiredService<IMarkupConverter>(), keepAwake ?? new());
+
+    public static BusinessFactsViewModel Facts(IDialogService? dialogs = null) =>
+        new(new FakeBusinessFactService(), new FakeWritingStyleService(), new FakeCampaignService(), dialogs ?? new FakeDialogService());
 
     public static IArticleReviewService NoReview(IAiTextClient? ai = null) => new ArticleReviewService(new MemoryRepository(), ai ?? new QueueAi(), new JumpingClock());
 
@@ -46,15 +49,18 @@ internal sealed class FakeArticlePlanner : IArticlePlanningService
 
     public List<(IReadOnlyList<string> Keywords, IReadOnlyList<string> Known)> Calls { get; } = [];
 
+    public string? TitleStyle { get; private set; }
+
     /// <summary>Khi đặt, dừng trước lô thứ hai cho tới khi xong hoặc bị hủy.</summary>
     public TaskCompletionSource? Gate { get; set; }
 
     public IReadOnlyList<AiModelChoice> ListAiModels() => [.. AiModels];
 
     public async IAsyncEnumerable<ArticlePlanLot> PlanAsync(
-        IReadOnlyList<string> keywords, IReadOnlyList<string> knownArticles, AiModelChoice model, [EnumeratorCancellation] CancellationToken ct)
+        IReadOnlyList<string> keywords, IReadOnlyList<string> knownArticles, string titleStyle, AiModelChoice model, [EnumeratorCancellation] CancellationToken ct)
     {
         Calls.Add((keywords, knownArticles));
+        TitleStyle = titleStyle;
         foreach (var lot in Runs.Dequeue())
         {
             if (lot.Number > 1 && Gate is not null)

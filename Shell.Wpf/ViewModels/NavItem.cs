@@ -5,6 +5,7 @@ public enum AppPage
     Campaigns,
     Keywords,
     WritingStyles,
+    BusinessFacts,
     Crawler,
     Settings,
 }

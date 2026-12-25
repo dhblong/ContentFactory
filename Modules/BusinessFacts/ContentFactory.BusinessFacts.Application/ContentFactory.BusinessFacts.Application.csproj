@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="..\ContentFactory.BusinessFacts.Domain\ContentFactory.BusinessFacts.Domain.csproj" />
+    <ProjectReference Include="..\..\..\Shared\ContentFactory.Ai\ContentFactory.Ai.csproj" />
+  </ItemGroup>
+</Project>

@@ -148,6 +148,14 @@
                             <TextBlock Style="{StaticResource SidebarLabel}" Text="Bài viết mẫu" />
                         </StackPanel>
                     </Button>
+                    <Button Style="{StaticResource SidebarItem}" Command="{Binding ShowBusinessFactsCommand}"
+                            Tag="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=BusinessFacts}"
+                            ToolTip="Hồ sơ thông tin" AutomationProperties.Name="Hồ sơ thông tin">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource SidebarIcon}" Text="&#xF1C0;" />
+                            <TextBlock Style="{StaticResource SidebarLabel}" Text="Hồ sơ thông tin" />
+                        </StackPanel>
+                    </Button>
                     <Button Style="{StaticResource SidebarItem}" Command="{Binding ShowCrawlerCommand}"
                             Tag="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=Crawler}"
                             ToolTip="Crawler" AutomationProperties.Name="Crawler">
@@ -251,6 +259,14 @@
                         <ContentControl Content="{Binding}" ContentTemplate="{StaticResource DatabaseCard}"
                                         Visibility="{Binding IsDatabaseReady, Converter={StaticResource InverseBoolToVisibility}}" />
                         <views:WritingStylesView DataContext="{Binding WritingStyles}"
+                                                 Visibility="{Binding DataContext.IsDatabaseReady, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}" />
+                    </Grid>
+
+                    <!-- Business facts page -->
+                    <Grid Visibility="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=BusinessFacts}">
+                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource DatabaseCard}"
+                                        Visibility="{Binding IsDatabaseReady, Converter={StaticResource InverseBoolToVisibility}}" />
+                        <views:BusinessFactsView DataContext="{Binding BusinessFacts}"
                                                  Visibility="{Binding DataContext.IsDatabaseReady, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}" />
                     </Grid>
 

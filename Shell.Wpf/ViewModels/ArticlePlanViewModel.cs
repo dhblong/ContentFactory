@@ -12,12 +12,14 @@ namespace ContentFactory.Shell.Wpf.ViewModels;
 
 /// <summary>Những gì khung chia bài cần từ chiến dịch đang mở.</summary>
 /// <param name="SaveAsync">Lưu bài vào chiến dịch; tự báo lỗi và trả về false khi không lưu được.</param>
+/// <param name="TitleStyle">Quy tắc văn phong cho tiêu đề gợi ý; trống khi chưa có.</param>
 public sealed record ArticlePlanHost(
     Func<Guid?> CampaignId,
     Func<string> CampaignName,
     Func<bool> CanEdit,
     Func<IReadOnlyList<TopicItemViewModel>> Articles,
-    Func<IReadOnlyList<ArticleInput>, Task<bool>> SaveAsync);
+    Func<IReadOnlyList<ArticleInput>, Task<bool>> SaveAsync,
+    Func<CancellationToken, Task<string>> TitleStyle);
 
 /// <summary>"Chia thành bài viết": AI chia từ khóa của một nhóm → người dùng sửa → lưu vào chiến dịch. Trước khi bấm Lưu không ghi gì.</summary>
 public sealed partial class ArticlePlanViewModel(
@@ -233,7 +235,8 @@ public sealed partial class ArticlePlanViewModel(
             // Cùng thứ tự với danh sách bài mà AI được biết: bài đã lưu, bài đang xem trước, rồi bài mới của từng lô.
             List<object> known = [.. host.Articles(), .. Drafts.Where(d => d is { IsArticle: true, IsExisting: false })];
             List<string> titles = [.. known.Select(k => k is TopicItemViewModel topic ? topic.Text : ((ArticleDraftViewModel)k).Title)];
-            await foreach (var lot in planner.PlanAsync([.. words.Select(w => w.Text)], titles, model, cancel.Token))
+            var titleStyle = await host.TitleStyle(cancel.Token);
+            await foreach (var lot in planner.PlanAsync([.. words.Select(w => w.Text)], titles, titleStyle, model, cancel.Token))
             {
                 if (session != _session)
                 {

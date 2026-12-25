@@ -21,6 +21,12 @@ public interface ICampaignService
     /// <summary>Từ khóa chính ở các chiến dịch khác, không tính chiến dịch đã hủy.</summary>
     Task<IReadOnlyList<UsedKeyword>> ListUsedKeywordsAsync(Guid exceptCampaignId, CancellationToken ct);
 
+    /// <summary>Số chiến dịch đang chọn hồ sơ này, không tính chiến dịch đã hủy.</summary>
+    Task<int> CountByBusinessProfileAsync(Guid profileId, CancellationToken ct);
+
+    /// <summary>Ghim thêm hoặc bỏ mục hồ sơ cho riêng một bài; hai danh sách trống là để app tự chọn.</summary>
+    Task<Result<CampaignDto>> SetTopicFactsAsync(Guid id, int expectedVersion, Guid topicId, TopicFactsDto facts, CancellationToken ct);
+
     Task<Result<CampaignDto>> RemoveTopicAsync(Guid id, int expectedVersion, Guid topicId, CancellationToken ct);
 
     Task<Result<CampaignDto>> ClearTopicsAsync(Guid id, int expectedVersion, CancellationToken ct);

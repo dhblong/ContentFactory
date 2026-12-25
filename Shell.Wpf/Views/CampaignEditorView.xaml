@@ -86,6 +86,10 @@
                                     <ComboBox ItemsSource="{Binding StyleOptions}" SelectedItem="{Binding SelectedStyle}" DisplayMemberPath="Name"
                                               HorizontalAlignment="Stretch" AutomationProperties.Name="Văn phong" />
                                     <TextBlock Style="{StaticResource HintText}" Text="Tạo văn phong ở mục Bài viết mẫu." />
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Hồ sơ thông tin" />
+                                    <ComboBox ItemsSource="{Binding ProfileOptions}" SelectedItem="{Binding SelectedProfile}" DisplayMemberPath="Name"
+                                              HorizontalAlignment="Stretch" AutomationProperties.Name="Hồ sơ thông tin" />
+                                    <TextBlock Style="{StaticResource HintText}" Text="Giá, chính sách và kinh nghiệm thật đưa vào bài." />
                                     <TextBlock Style="{StaticResource FieldLabel}" Text="Yêu cầu riêng về giọng văn" />
                                     <TextBox Text="{Binding Tone, UpdateSourceTrigger=PropertyChanged}" MaxLength="1000" TextWrapping="Wrap"
                                              AcceptsReturn="True" Height="72" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Giọng văn" />
@@ -432,8 +436,53 @@
                                 </DataTemplate>
                             </ListBox.ItemTemplate>
                         </ListBox>
-                        <TextBox Grid.Column="2" Text="{Binding Prompts.Selected.Text, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
-                                 VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Nội dung prompt" />
+                        <DockPanel Grid.Column="2">
+                            <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="12" Margin="0,0,0,12" MaxHeight="260" DataContext="{Binding Prompts.Facts}"
+                                    Visibility="{Binding HasProfile, Converter={StaticResource BoolToVisibility}}">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <StackPanel>
+                                        <TextBlock FontWeight="SemiBold" TextWrapping="Wrap" Text="{Binding Title}" />
+                                        <TextBlock Style="{StaticResource HintText}" TextWrapping="Wrap" Text="Chưa có mục nào khớp với bài này."
+                                                   Visibility="{Binding HasNoUsed, Converter={StaticResource BoolToVisibility}}" />
+                                        <ItemsControl ItemsSource="{Binding Used}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate DataType="{x:Type vm:PromptFactItem}">
+                                                    <DockPanel Margin="0,6,0,0">
+                                                        <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="8,0,0,0" VerticalAlignment="Center" Content="Bỏ"
+                                                                Command="{Binding DataContext.RemoveCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" CommandParameter="{Binding}" />
+                                                        <TextBlock VerticalAlignment="Center" TextWrapping="Wrap"><Run Text="{Binding Label, Mode=OneWay}" /><Run Text="  " /><Run Text="{Binding State, Mode=OneWay}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" /></TextBlock>
+                                                    </DockPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Thêm mục khác cho riêng bài này" />
+                                        <DockPanel>
+                                            <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="8,0,0,0" VerticalAlignment="Center" Content="Ghim thêm" Command="{Binding PinCommand}" />
+                                            <ComboBox ItemsSource="{Binding PinOptions}" SelectedItem="{Binding SelectedPin}" DisplayMemberPath="Label" IsEnabled="{Binding CanEdit}"
+                                                      HorizontalAlignment="Stretch" AutomationProperties.Name="Chọn mục để ghim cho bài này" />
+                                        </DockPanel>
+                                        <StackPanel Visibility="{Binding HasRemoved, Converter={StaticResource BoolToVisibility}}">
+                                            <TextBlock Style="{StaticResource FieldLabel}" Text="Đã bỏ khỏi bài này" />
+                                            <ItemsControl ItemsSource="{Binding Removed}">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate DataType="{x:Type vm:PromptFactItem}">
+                                                        <DockPanel Margin="0,4,0,0">
+                                                            <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="8,0,0,0" VerticalAlignment="Center" Content="Dùng lại"
+                                                                    Command="{Binding DataContext.RestoreCommand, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" CommandParameter="{Binding}" />
+                                                            <TextBlock VerticalAlignment="Center" TextWrapping="Wrap" Text="{Binding Label}" />
+                                                        </DockPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                        <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{StaticResource WarningTextBrush}" Text="{Binding Skipped}"
+                                                   Visibility="{Binding Skipped, Converter={StaticResource NullToCollapsed}}" />
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Border>
+                            <TextBox Text="{Binding Prompts.Selected.Text, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap" VerticalContentAlignment="Top"
+                                     VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Nội dung prompt" />
+                        </DockPanel>
                     </Grid>
                 </DockPanel>
             </TabItem>

@@ -43,6 +43,8 @@
     <ProjectReference Include="..\Modules\Keywords\ContentFactory.Keywords.Infrastructure\ContentFactory.Keywords.Infrastructure.csproj" />
     <ProjectReference Include="..\Modules\WritingStyles\ContentFactory.WritingStyles.Application\ContentFactory.WritingStyles.Application.csproj" />
     <ProjectReference Include="..\Modules\WritingStyles\ContentFactory.WritingStyles.Infrastructure\ContentFactory.WritingStyles.Infrastructure.csproj" />
+    <ProjectReference Include="..\Modules\BusinessFacts\ContentFactory.BusinessFacts.Application\ContentFactory.BusinessFacts.Application.csproj" />
+    <ProjectReference Include="..\Modules\BusinessFacts\ContentFactory.BusinessFacts.Infrastructure\ContentFactory.BusinessFacts.Infrastructure.csproj" />
     <ProjectReference Include="..\Shared\ContentFactory.Persistence.MariaDb\ContentFactory.Persistence.MariaDb.csproj" />
     <ProjectReference Include="..\Modules\Settings\ContentFactory.Settings.Application\ContentFactory.Settings.Application.csproj" />
     <ProjectReference Include="..\Modules\Settings\ContentFactory.Settings.Infrastructure\ContentFactory.Settings.Infrastructure.csproj" />

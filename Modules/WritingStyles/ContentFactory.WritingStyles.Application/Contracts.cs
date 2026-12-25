@@ -15,6 +15,9 @@ public sealed record StyleGuide(
     public static readonly StyleGuide Empty = new("", "", "", "", "", "", "", "", "");
 }
 
+/// <summary><see cref="Description"/> có thể trống: khi đó AI chỉ dựa vào tên và các mục đã điền.</summary>
+public sealed record StyleBrief(string Name, string Description, StyleGuide Current);
+
 public sealed record WritingStyleDto(Guid Id, string Name, StyleGuide Guide, int SampleCount);
 
 /// <summary><see cref="Source"/>: link hoặc tên tệp gốc; null khi dán tay.</summary>

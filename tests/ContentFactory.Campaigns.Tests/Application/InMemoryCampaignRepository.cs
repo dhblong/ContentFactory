@@ -24,6 +24,9 @@ internal sealed class InMemoryCampaignRepository : ICampaignRepository
             .Where(c => c.Id != exceptCampaignId && c.Status != CampaignStatus.Cancelled)
             .SelectMany(c => c.Topics.Where(t => t.Plan?.MainKeyword is not null).Select(t => new UsedKeyword(t.Plan!.MainKeyword!, c.Name)))]);
 
+    public Task<int> CountByBusinessProfileAsync(Guid profileId, CancellationToken ct) =>
+        Task.FromResult(_store.Values.Count(c => c.BusinessProfileId == profileId && c.Status != CampaignStatus.Cancelled));
+
     public Task AddAsync(Campaign campaign, CancellationToken ct)
     {
         _store.Add(campaign.Id, Copy(campaign, campaign.Version));
@@ -47,7 +50,7 @@ internal sealed class InMemoryCampaignRepository : ICampaignRepository
 
     private static Campaign Copy(Campaign c, int version) => Campaign.Rehydrate(
         c.Id,
-        new CampaignDetails(c.Name, c.Goal, c.ContentType, c.Language, c.Tone, c.VariantsPerTopic, c.WritingStyleId),
+        new CampaignDetails(c.Name, c.Goal, c.ContentType, c.Language, c.Tone, c.VariantsPerTopic, c.WritingStyleId, c.BusinessProfileId),
         c.Status,
         c.Topics.ToList(),
         c.CreatedAt,

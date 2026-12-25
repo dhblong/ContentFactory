@@ -81,8 +81,40 @@ public sealed class ArticlePlanTests
         Assert.Equal([new UsedKeyword("đèn ngủ", "Khác")], await _service.ListUsedKeywordsAsync(mine.Id, _ct));
     }
 
+    [Fact]
+    public async Task Pinned_and_removed_facts_belong_to_one_article_and_survive_editing_it()
+    {
+        var campaign = await NewAsync("Hồ sơ");
+        var (profile, a, b) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        await _service.UpdateDetailsAsync(campaign.Id, 0, new CampaignDetailsInput("Hồ sơ", null, CampaignContentType.Seo, "vi", null, 1, null, profile), _ct);
+        var topics = (await _service.AddTopicsAsync(campaign.Id, 1, "một\nhai", _ct)).Value.Campaign.Topics;
+
+        await _service.SetTopicFactsAsync(campaign.Id, 2, topics[0].Id, new TopicFactsDto([a, a, b], [b]), _ct);
+        var saved = (await _service.SaveArticlesAsync(campaign.Id, 3, [Article("đổi tên") with { TopicId = topics[0].Id }], _ct)).Value;
+
+        Assert.Equal(profile, saved.BusinessProfileId);
+        Assert.Equal([a], saved.Topics[0].Facts!.Pinned);
+        Assert.Equal([b], saved.Topics[0].Facts!.Excluded);
+        Assert.Null(saved.Topics[1].Facts);
+        Assert.Equal((1, 0), (await _service.CountByBusinessProfileAsync(profile, _ct), await _service.CountByBusinessProfileAsync(a, _ct)));
+        Assert.Equal(CampaignErrors.TopicNotFound, (await _service.SetTopicFactsAsync(campaign.Id, 4, a, new TopicFactsDto([], []), _ct)).Error);
+        Assert.Null((await _service.SetTopicFactsAsync(campaign.Id, 4, topics[0].Id, new TopicFactsDto([], []), _ct)).Value.Topics[0].Facts);
+        await _service.ChangeStateAsync(campaign.Id, 5, CampaignAction.MarkReady, _ct);
+        Assert.Equal(CampaignErrors.NotEditable, (await _service.SetTopicFactsAsync(campaign.Id, 6, topics[0].Id, new TopicFactsDto([a], []), _ct)).Error);
+    }
+
+    [Fact]
+    public void Title_rules_are_sent_only_when_the_campaign_has_a_style()
+    {
+        var plain = ArticlePlanner.BuildPrompt(["đèn"], [], " ", AiKind.Gemini);
+        var styled = ArticlePlanner.BuildPrompt(["đèn"], [], "- Xưng hô: xưng em", AiKind.Gemini);
+
+        Assert.DoesNotContain("văn phong", plain, StringComparison.Ordinal);
+        Assert.Contains("văn phong sau, miễn là vẫn có ý chính của từ khóa:\n- Xưng hô: xưng em\n", styled, StringComparison.Ordinal);
+    }
+
     private async Task<List<ArticlePlanLot>> PlanAsync(FakeAi ai, IReadOnlyList<string> keywords, params string[] known) =>
-        await new ArticlePlanningService(new ArticlePlanner([ai]), new NoModels()).PlanAsync(keywords, known, Gemini, _ct).ToListAsync(_ct);
+        await new ArticlePlanningService(new ArticlePlanner([ai]), new NoModels()).PlanAsync(keywords, known, "", Gemini, _ct).ToListAsync(_ct);
 
     [Fact]
     public async Task Planning_reads_articles_and_leaves_contested_keywords_out()

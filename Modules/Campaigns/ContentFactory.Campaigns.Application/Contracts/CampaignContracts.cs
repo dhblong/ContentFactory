@@ -35,7 +35,8 @@ public sealed record CampaignDetailsInput(
     string Language,
     string? Tone,
     int VariantsPerTopic,
-    Guid? WritingStyleId = null);
+    Guid? WritingStyleId = null,
+    Guid? BusinessProfileId = null);
 
 public enum CampaignArticleIntent
 {
@@ -59,7 +60,10 @@ public sealed record ArticleInput(string Title, ArticlePlanDto Plan, Guid? Topic
 /// <summary>Từ khóa đang là từ khóa chính của một bài ở chiến dịch khác.</summary>
 public sealed record UsedKeyword(string Keyword, string CampaignName);
 
-public sealed record TopicDto(Guid Id, string Text, int Position, ArticlePlanDto? Plan = null);
+public sealed record TopicDto(Guid Id, string Text, int Position, ArticlePlanDto? Plan = null, TopicFactsDto? Facts = null);
+
+/// <summary>Mục hồ sơ thông tin được ghim thêm hoặc bỏ cho riêng một bài.</summary>
+public sealed record TopicFactsDto(IReadOnlyList<Guid> Pinned, IReadOnlyList<Guid> Excluded);
 
 public sealed record CampaignDto(
     Guid Id,
@@ -75,7 +79,8 @@ public sealed record CampaignDto(
     DateTimeOffset UpdatedAt,
     int Version,
     bool CanDelete,
-    Guid? WritingStyleId = null);
+    Guid? WritingStyleId = null,
+    Guid? BusinessProfileId = null);
 
 public sealed record CampaignSummaryDto(
     Guid Id,

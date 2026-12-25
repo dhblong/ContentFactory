@@ -291,7 +291,7 @@ public sealed class WrittenArticlesViewModelTests
         await OpenAsync(CampaignState.Ready, 2);
         await Written.WriteAllCommand.ExecuteAsync(null);
         var main = new MainViewModel(
-            _list, CrawlerVm.Create(new FakeCrawler(), _campaigns, _dialogs), new KeywordsViewModel(new FakeKeywordService(), _dialogs), new WritingStylesViewModel(new FakeWritingStyleService(), _dialogs, EditorVm.NoReview()),
+            _list, CrawlerVm.Create(new FakeCrawler(), _campaigns, _dialogs), new KeywordsViewModel(new FakeKeywordService(), _dialogs), new WritingStylesViewModel(new FakeWritingStyleService(), _dialogs, EditorVm.NoReview()), EditorVm.Facts(),
             new DatabaseStartup(new ScriptedMigrator(Result.Success()), new FakeSettingsService()), () => throw new InvalidOperationException());
 
         _dialogs.ConfirmAnswer = false;

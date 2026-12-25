@@ -1,5 +1,6 @@
 using System.Windows;
 using Microsoft.Win32;
+using ContentFactory.Shell.Wpf.ViewModels;
 using ContentFactory.Shell.Wpf.Views;
 
 namespace ContentFactory.Shell.Wpf.Services;
@@ -13,9 +14,12 @@ public sealed class WpfDialogService : IDialogService
         _toasts = toasts;
     }
 
-    public bool Confirm(string message)
+    public bool Confirm(string message) => ShowDialog(new ConfirmDialog(message));
+
+    public bool AskCampaignSetup(CampaignSetupViewModel setup) => ShowDialog(new CampaignSetupDialog(setup));
+
+    private static bool ShowDialog(Window dialog)
     {
-        var dialog = new ConfirmDialog(message);
         if (Application.Current?.MainWindow is { IsVisible: true } owner)
         {
             dialog.Owner = owner;

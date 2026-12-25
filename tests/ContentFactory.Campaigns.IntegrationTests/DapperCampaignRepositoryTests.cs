@@ -38,7 +38,8 @@ public sealed class DapperCampaignRepositoryTests(MariaDbFixture fixture) : ICla
     {
         var (repository, _) = await ArrangeAsync();
         var styleId = Guid.NewGuid();
-        var campaign = Campaign.Create(Details("Chiến dịch 🎯 Đèn trang trí") with { WritingStyleId = styleId }, TimeProvider.System).Value;
+        var profileId = Guid.NewGuid();
+        var campaign = Campaign.Create(Details("Chiến dịch 🎯 Đèn trang trí") with { WritingStyleId = styleId, BusinessProfileId = profileId }, TimeProvider.System).Value;
         campaign.AddTopics("Đèn ngủ 🌙\nĐèn chùm pha lê", TimeProvider.System);
 
         await repository.AddAsync(campaign, _ct);
@@ -52,11 +53,35 @@ public sealed class DapperCampaignRepositoryTests(MariaDbFixture fixture) : ICla
         Assert.Null(loaded.Tone);
         Assert.Equal(3, loaded.VariantsPerTopic);
         Assert.Equal(styleId, loaded.WritingStyleId);
+        Assert.Equal(profileId, loaded.BusinessProfileId);
+        Assert.Equal(1, await repository.CountByBusinessProfileAsync(profileId, _ct));
+        Assert.Equal(0, await repository.CountByBusinessProfileAsync(styleId, _ct));
         Assert.Equal(CampaignStatus.Draft, loaded.Status);
         Assert.Equal(campaign.Topics, loaded.Topics);
         Assert.Equal(campaign.CreatedAt.ToUnixTimeMilliseconds(), loaded.CreatedAt.ToUnixTimeMilliseconds());
         Assert.Equal(TimeSpan.Zero, loaded.CreatedAt.Offset);
         Assert.Equal(0, loaded.Version);
+    }
+
+    [Fact]
+    public async Task Pinned_and_removed_facts_are_stored_per_article()
+    {
+        var (repository, _) = await ArrangeAsync();
+        var (pinned, removed) = (Guid.NewGuid(), Guid.NewGuid());
+        var campaign = NewCampaign("Ghim");
+        campaign.AddTopics("một\nhai", TimeProvider.System);
+        campaign.SetTopicFacts(campaign.Topics[0].Id, [pinned], [], TimeProvider.System);
+        await repository.AddAsync(campaign, _ct);
+
+        var loaded = (await repository.GetAsync(campaign.Id, _ct))!;
+        Assert.Equal([pinned], loaded.Topics[0].Facts!.Pinned);
+        loaded.SetTopicFacts(loaded.Topics[0].Id, [], [], TimeProvider.System);
+        loaded.SetTopicFacts(loaded.Topics[1].Id, [], [removed], TimeProvider.System);
+        await repository.UpdateAsync(loaded, _ct);
+
+        var reloaded = (await repository.GetAsync(campaign.Id, _ct))!;
+        Assert.Null(reloaded.Topics[0].Facts);
+        Assert.Equal([removed], reloaded.Topics[1].Facts!.Excluded);
     }
 
     [Fact]

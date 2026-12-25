@@ -11,7 +11,7 @@ public sealed class DependencyRulesTests
     private const string Ai = "ContentFactory.Ai";
     private const string Shell = "Shell.Wpf";
 
-    private static readonly string[] Modules = ["Campaigns", "PromptEngine", "ContentGeneration", "PublishingExport", "Settings", "Crawler", "SeoAudit", "GoogleServices", "Keywords", "WritingStyles"];
+    private static readonly string[] Modules = ["Campaigns", "PromptEngine", "ContentGeneration", "PublishingExport", "Settings", "Crawler", "SeoAudit", "GoogleServices", "Keywords", "WritingStyles", "BusinessFacts"];
 
     private static readonly Dictionary<string, string[]> ExpectedReferences = BuildExpectedReferences();
 
@@ -203,6 +203,7 @@ public sealed class DependencyRulesTests
         rules["ContentFactory.Campaigns.Application"] = [.. rules["ContentFactory.Campaigns.Application"], Ai];
         rules["ContentFactory.ContentGeneration.Application"] = [.. rules["ContentFactory.ContentGeneration.Application"], Ai];
         rules["ContentFactory.WritingStyles.Application"] = [.. rules["ContentFactory.WritingStyles.Application"], Ai];
+        rules["ContentFactory.BusinessFacts.Application"] = [.. rules["ContentFactory.BusinessFacts.Application"], Ai];
         rules["ContentFactory.WritingStyles.Infrastructure"] = [.. rules["ContentFactory.WritingStyles.Infrastructure"], Markup];
 
         rules[Shell] = [.. shellRefs];

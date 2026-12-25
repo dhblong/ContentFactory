@@ -291,4 +291,35 @@ public sealed class WritingStylesViewModelTests
         Assert.Contains("Đã chấm 1 bài mẫu, thấp nhất 100 điểm", style.Notice);
         Assert.False(style.IsAnalyzing);
     }
+
+    [Fact]
+    public async Task Rules_are_suggested_from_a_brief_without_samples_or_overwriting()
+    {
+        _service.Seed("Bán hàng");
+        _service.Analysis = StyleGuide.Empty with { Address = "mình/bạn", Tone = "ấm áp" };
+        var page = await PageAsync();
+        var style = page.Selected!;
+        Assert.False(style.AnalyzeCommand.CanExecute(null));
+        style.Fields[0].Value = "em/anh";
+        style.Brief = "thân thiện";
+
+        await style.SuggestCommand.ExecuteAsync(null);
+
+        Assert.Equal(new StyleBrief("Bán hàng", "thân thiện", StyleGuide.Empty with { Address = "em/anh" }), _service.LastBrief);
+        Assert.Equal(("em/anh", "mình/bạn"), (style.Fields[0].Value, style.Fields[0].Proposed));
+        Assert.Equal("ấm áp", style.Fields[1].Value);
+        Assert.Equal("AI đã gợi ý quy tắc. Mục đã có chữ thì bản mới hiện bên dưới để chọn. Xem lại rồi bấm Lưu quy tắc.", style.Notice);
+        Assert.Equal(StyleGuide.Empty, _service.Styles[0].Guide);
+
+        _service.Gate = new TaskCompletionSource();
+        var running = style.SuggestCommand.ExecuteAsync(null);
+        Assert.False(style.SuggestCommand.CanExecute(null));
+        style.CancelAnalyzeCommand.Execute(null);
+        await running;
+        Assert.Equal("Đã hủy gợi ý.", style.Notice);
+
+        _service.AiModels.Clear();
+        page.RefreshAiModels();
+        Assert.False(style.SuggestCommand.CanExecute(null));
+    }
 }

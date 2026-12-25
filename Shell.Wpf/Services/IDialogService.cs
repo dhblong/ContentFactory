@@ -1,8 +1,13 @@
+using ContentFactory.Shell.Wpf.ViewModels;
+
 namespace ContentFactory.Shell.Wpf.Services;
 
 public interface IDialogService
 {
     bool Confirm(string message);
+
+    /// <summary>Hỏi văn phong và hồ sơ cho chiến dịch mới; trả về false khi người dùng hủy.</summary>
+    bool AskCampaignSetup(CampaignSetupViewModel setup);
 
     void ShowError(string message);
 

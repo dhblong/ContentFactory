@@ -11,6 +11,7 @@ public static class WritingStyleErrors
     public static readonly Error ContentRequired = new("WritingStyle.ContentRequired", "Bài mẫu chưa có nội dung.");
     public static readonly Error ContentTooLong = new("WritingStyle.ContentTooLong", $"Bài mẫu tối đa {WritingStyleRules.MaxContentLength:N0} ký tự.");
     public static readonly Error FieldTooLong = new("WritingStyle.FieldTooLong", $"Mỗi mục quy tắc tối đa {WritingStyleRules.MaxFieldLength:N0} ký tự.");
+    public static readonly Error BriefTooLong = new("WritingStyle.BriefTooLong", $"Mô tả giọng văn tối đa {WritingStyleRules.MaxBriefLength:N0} ký tự.");
     public static readonly Error NoSamples = new("WritingStyle.NoSamples", "Hãy tick ít nhất một bài mẫu để phân tích.");
     public static readonly Error UrlInvalid = new("WritingStyle.UrlInvalid", "Link không hợp lệ. Link cần có dạng https://…");
     public static readonly Error ArticleNotFound = new("WritingStyle.ArticleNotFound", "Không tìm thấy phần bài viết trong trang. Hãy mở trang, sao chép bài rồi dán vào.");

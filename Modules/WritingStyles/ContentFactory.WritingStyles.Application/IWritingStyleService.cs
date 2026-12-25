@@ -36,4 +36,7 @@ public interface IWritingStyleService
 
     /// <summary>Nhờ AI rút ra văn phong từ các bài đang tick; không lưu gì.</summary>
     Task<Result<StyleAnalysis>> AnalyzeAsync(Guid styleId, AiModelChoice model, CancellationToken ct);
+
+    /// <summary>Nhờ AI soạn quy tắc từ tên văn phong, mô tả ngắn và các mục đã điền; không cần bài mẫu, không lưu gì.</summary>
+    Task<Result<StyleGuide>> SuggestAsync(StyleBrief brief, AiModelChoice model, CancellationToken ct);
 }

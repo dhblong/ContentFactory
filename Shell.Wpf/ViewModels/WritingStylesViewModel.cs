@@ -50,6 +50,7 @@ public sealed partial class WritingStylesViewModel(IWritingStyleService service,
         foreach (var style in Styles)
         {
             style.AnalyzeCommand.NotifyCanExecuteChanged();
+            style.SuggestCommand.NotifyCanExecuteChanged();
             style.ScoreSamplesCommand.NotifyCanExecuteChanged();
         }
     }

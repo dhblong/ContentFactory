@@ -1,4 +1,5 @@
 using ContentFactory.Shell.Wpf.Services;
+using ContentFactory.Shell.Wpf.ViewModels;
 
 namespace ContentFactory.Shell.Wpf.Tests;
 
@@ -23,6 +24,14 @@ internal sealed class FakeDialogService : IDialogService
     public bool Confirm(string message)
     {
         Confirmations.Add(message);
+        return ConfirmAnswer;
+    }
+
+    public CampaignSetupViewModel? LastSetup { get; private set; }
+
+    public bool AskCampaignSetup(CampaignSetupViewModel setup)
+    {
+        LastSetup = setup;
         return ConfirmAnswer;
     }
 

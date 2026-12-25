@@ -10,6 +10,15 @@ internal static class WpfUiThread
 
     public static void Run(Action action) => Ui.Value.Invoke(action);
 
+    /// <summary>Waits on the UI thread while still running its queue, so work that returns to that thread can finish.</summary>
+    public static void Wait(Task task)
+    {
+        var frame = new DispatcherFrame();
+        _ = task.ContinueWith(_ => frame.Continue = false, TaskScheduler.Default);
+        Dispatcher.PushFrame(frame);
+        task.GetAwaiter().GetResult();
+    }
+
     private static Dispatcher Start()
     {
         Dispatcher? dispatcher = null;

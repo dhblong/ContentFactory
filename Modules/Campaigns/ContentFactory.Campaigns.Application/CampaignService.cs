@@ -71,6 +71,14 @@ public sealed class CampaignService(ICampaignRepository repository, TimeProvider
     public Task<IReadOnlyList<UsedKeyword>> ListUsedKeywordsAsync(Guid exceptCampaignId, CancellationToken ct) =>
         repository.ListUsedKeywordsAsync(exceptCampaignId, ct);
 
+    public Task<int> CountByBusinessProfileAsync(Guid profileId, CancellationToken ct) => repository.CountByBusinessProfileAsync(profileId, ct);
+
+    public Task<Result<CampaignDto>> SetTopicFactsAsync(Guid id, int expectedVersion, Guid topicId, TopicFactsDto facts, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(facts);
+        return MutateAsync(id, expectedVersion, c => c.SetTopicFacts(topicId, facts.Pinned, facts.Excluded, clock), ct);
+    }
+
     public Task<Result<CampaignDto>> RemoveTopicAsync(Guid id, int expectedVersion, Guid topicId, CancellationToken ct) =>
         MutateAsync(id, expectedVersion, c => c.RemoveTopic(topicId, clock), ct);
 

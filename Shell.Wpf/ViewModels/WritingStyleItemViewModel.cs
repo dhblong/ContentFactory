@@ -308,7 +308,7 @@ public sealed partial class WritingStyleItemViewModel : ObservableObject
     public bool IsGuideDirty => Fields.Any(f => f.IsDirty);
 
     [ObservableProperty]
-    [NotifyCanExecuteChangedFor(nameof(AnalyzeCommand), nameof(ScoreSamplesCommand))]
+    [NotifyCanExecuteChangedFor(nameof(AnalyzeCommand), nameof(SuggestCommand), nameof(ScoreSamplesCommand))]
     public partial bool IsAnalyzing { get; private set; }
 
     [ObservableProperty]
@@ -321,7 +321,39 @@ public sealed partial class WritingStyleItemViewModel : ObservableObject
     private bool CanAnalyze() => !IsAnalyzing && Included > 0 && _model() is not null;
 
     [RelayCommand(CanExecute = nameof(CanAnalyze))]
-    private async Task AnalyzeAsync()
+    private Task AnalyzeAsync() => AskAiAsync("Đã hủy phân tích.", async (model, ct) =>
+    {
+        var result = await _service.AnalyzeAsync(Id, model, ct);
+        if (result.IsFailure)
+        {
+            return result;
+        }
+
+        var analysis = result.Value;
+        Apply(analysis.Guide, $"Đã phân tích {analysis.SampleCount} bài."
+            + (analysis.ShortenedCount > 0 ? $" {analysis.ShortenedCount} bài quá dài nên chỉ gửi phần đầu và phần cuối." : ""));
+        return result;
+    });
+
+    /// <summary>Mô tả giọng văn mong muốn; để trống thì AI dựa vào tên văn phong và các mục đã điền.</summary>
+    [ObservableProperty]
+    public partial string Brief { get; set; } = string.Empty;
+
+    private bool CanSuggest() => !IsAnalyzing && _model() is not null;
+
+    [RelayCommand(CanExecute = nameof(CanSuggest))]
+    private Task SuggestAsync() => AskAiAsync("Đã hủy gợi ý.", async (model, ct) =>
+    {
+        var result = await _service.SuggestAsync(new StyleBrief(Name, Brief, Guide()), model, ct);
+        if (result.IsSuccess)
+        {
+            Apply(result.Value, "AI đã gợi ý quy tắc.");
+        }
+
+        return result;
+    });
+
+    private async Task AskAiAsync(string cancelled, Func<AiModelChoice, CancellationToken, Task<Result>> ask)
     {
         if (_model() is not { } model)
         {
@@ -334,19 +366,18 @@ public sealed partial class WritingStyleItemViewModel : ObservableObject
         Notice = null;
         try
         {
-            var result = await _service.AnalyzeAsync(Id, model, cancel.Token);
+            var result = await ask(model, cancel.Token);
             if (result.IsFailure)
             {
                 _dialogs.ShowError(result.Error.Message);
                 return;
             }
 
-            Apply(result.Value);
             SelectedTab = 1;
         }
         catch (OperationCanceledException) when (cancel.IsCancellationRequested)
         {
-            Notice = "Đã hủy phân tích.";
+            Notice = cancelled;
         }
         catch (Exception ex)
         {
@@ -359,9 +390,8 @@ public sealed partial class WritingStyleItemViewModel : ObservableObject
         }
     }
 
-    private void Apply(StyleAnalysis analysis)
+    private void Apply(StyleGuide guide, string done)
     {
-        var guide = analysis.Guide;
         string[] values = [guide.Address, guide.Tone, guide.Sentences, guide.Opening, guide.Closing, guide.Headings, guide.PreferredWords, guide.AvoidWords, guide.Examples];
         for (var i = 0; i < values.Length; i++)
         {
@@ -378,8 +408,7 @@ public sealed partial class WritingStyleItemViewModel : ObservableObject
             }
         }
 
-        Notice = $"Đã phân tích {analysis.SampleCount} bài."
-            + (analysis.ShortenedCount > 0 ? $" {analysis.ShortenedCount} bài quá dài nên chỉ gửi phần đầu và phần cuối." : "")
+        Notice = done
             + (HasProposals ? " Mục đã có chữ thì bản mới hiện bên dưới để chọn." : "")
             + " Xem lại rồi bấm Lưu quy tắc.";
     }

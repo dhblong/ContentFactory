@@ -9,6 +9,7 @@ public static partial class WritingStyleRules
     public const int MaxTitleLength = 300;
     public const int MaxContentLength = 200_000;
     public const int MaxFieldLength = 4_000;
+    public const int MaxBriefLength = 2_000;
 
     /// <summary>Ít hơn số bài này thì kết quả phân tích dễ lệch.</summary>
     public const int RecommendedSamples = 3;

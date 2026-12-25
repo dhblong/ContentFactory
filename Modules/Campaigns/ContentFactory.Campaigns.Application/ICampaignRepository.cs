@@ -13,6 +13,9 @@ public interface ICampaignRepository
     /// <summary>Từ khóa chính ở các chiến dịch khác, không tính chiến dịch đã hủy.</summary>
     Task<IReadOnlyList<UsedKeyword>> ListUsedKeywordsAsync(Guid exceptCampaignId, CancellationToken ct);
 
+    /// <summary>Không tính chiến dịch đã hủy.</summary>
+    Task<int> CountByBusinessProfileAsync(Guid profileId, CancellationToken ct);
+
     Task AddAsync(Campaign campaign, CancellationToken ct);
 
     /// <summary>Saves when the stored version equals <c>campaign.Version</c>; returns the new version or ConcurrencyConflict.</summary>

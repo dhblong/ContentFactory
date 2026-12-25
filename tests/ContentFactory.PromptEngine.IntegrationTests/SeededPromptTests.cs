@@ -14,7 +14,7 @@ public sealed class SeededPromptTests
 
     [Fact]
     public void Scripts_are_shipped_with_the_module() =>
-        Assert.Equal(2, typeof(ContentFactory.PromptEngine.Infrastructure.DependencyInjection).Assembly.GetManifestResourceNames().Count(n => n.EndsWith(".sql", StringComparison.Ordinal)));
+        Assert.Equal(3, typeof(ContentFactory.PromptEngine.Infrastructure.DependencyInjection).Assembly.GetManifestResourceNames().Count(n => n.EndsWith(".sql", StringComparison.Ordinal)));
 
     [Fact]
     public async Task Seeded_library_builds_complete_prompts()
@@ -46,6 +46,12 @@ public sealed class SeededPromptTests
         }
 
         Assert.DoesNotContain("Mở bài", full);
+        Assert.DoesNotContain("Thông tin thật", full);
+        var plain = Assert.Single((await builder.BuildAsync(settings, [article], ct)).Value);
+        var withFacts = Assert.Single((await builder.BuildAsync(settings, [article with { Facts = "- Sản phẩm · Đèn {{goal}}: 450.000đ" }], ct)).Value);
+        Assert.Equal(plain.System, withFacts.System);
+        Assert.Contains("- Sản phẩm · Đèn {{goal}}: 450.000đ\n\nCách dùng thông tin thật:", withFacts.User.ReplaceLineEndings("\n"));
+        Assert.StartsWith(plain.User[..plain.User.IndexOf("nhắc bảo hành", StringComparison.Ordinal)], withFacts.User);
         Assert.DoesNotContain("Hướng triển khai", full);
         Assert.DoesNotContain("{{#if", full);
 

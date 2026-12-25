@@ -149,6 +149,25 @@ public sealed class WritingStyleService(
         }
     }
 
+    public async Task<Result<StyleGuide>> SuggestAsync(StyleBrief brief, AiModelChoice model, CancellationToken ct)
+    {
+        ArgumentNullException.ThrowIfNull(brief);
+        var description = WritingStyleRules.CleanText(brief.Description);
+        if (description.Length > WritingStyleRules.MaxBriefLength)
+        {
+            return Result.Failure<StyleGuide>(WritingStyleErrors.BriefTooLong);
+        }
+
+        try
+        {
+            return Result.Success(await analyzer.SuggestAsync(brief with { Description = description }, model, ct));
+        }
+        catch (AiException ex)
+        {
+            return Result.Failure<StyleGuide>(WritingStyleErrors.Ai(ex.Message));
+        }
+    }
+
     private async Task<Result<string>> CheckNameAsync(Guid? id, string name, CancellationToken ct)
     {
         var clean = WritingStyleRules.CleanLine(name);

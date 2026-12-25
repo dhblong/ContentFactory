@@ -35,6 +35,7 @@ public sealed partial class Campaign
         Tone = details.Tone;
         VariantsPerTopic = details.VariantsPerTopic;
         WritingStyleId = details.WritingStyleId;
+        BusinessProfileId = details.BusinessProfileId;
         Status = status;
         _topics = [.. topics.OrderBy(t => t.Position)];
         CreatedAt = createdAt;
@@ -58,6 +59,9 @@ public sealed partial class Campaign
 
     /// <summary>Văn phong đã chọn; có thể trỏ tới văn phong đã bị xóa ở module Bài viết mẫu.</summary>
     public Guid? WritingStyleId { get; private set; }
+
+    /// <summary>Hồ sơ thông tin đã chọn; có thể trỏ tới hồ sơ đã bị xóa.</summary>
+    public Guid? BusinessProfileId { get; private set; }
 
     public CampaignStatus Status { get; private set; }
 
@@ -99,7 +103,7 @@ public sealed partial class Campaign
             return validated;
         }
 
-        (Name, Goal, ContentType, Language, Tone, VariantsPerTopic, WritingStyleId) = validated.Value;
+        (Name, Goal, ContentType, Language, Tone, VariantsPerTopic, WritingStyleId, BusinessProfileId) = validated.Value;
         Touch(clock);
         return Result.Success();
     }
@@ -186,7 +190,28 @@ public sealed partial class Campaign
             return topic;
         }
 
-        _topics[index] = topic.Value;
+        _topics[index] = topic.Value with { Facts = _topics[index].Facts };
+        Touch(clock);
+        return Result.Success();
+    }
+
+    public Result SetTopicFacts(Guid topicId, IReadOnlyList<Guid> pinned, IReadOnlyList<Guid> excluded, TimeProvider clock)
+    {
+        if (Status != CampaignStatus.Draft)
+        {
+            return Result.Failure(CampaignErrors.NotEditable);
+        }
+
+        var index = _topics.FindIndex(t => t.Id == topicId);
+        if (index < 0)
+        {
+            return Result.Failure(CampaignErrors.TopicNotFound);
+        }
+
+        // Vừa ghim vừa bỏ thì lấy theo bỏ, để không gửi thông tin người dùng không muốn.
+        List<Guid> removed = [.. excluded.Distinct()];
+        List<Guid> kept = [.. pinned.Distinct().Except(removed)];
+        _topics[index] = _topics[index] with { Facts = kept.Count + removed.Count == 0 ? null : new TopicFacts(kept, removed) };
         Touch(clock);
         return Result.Success();
     }
