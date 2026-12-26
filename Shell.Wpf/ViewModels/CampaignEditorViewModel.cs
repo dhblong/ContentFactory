@@ -68,10 +68,44 @@ public sealed partial class CampaignEditorViewModel : ObservableObject
 
     /// <summary>Bài đã lưu đang mở để sửa.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEditingArticle))]
+    [NotifyPropertyChangedFor(nameof(IsEditingArticle), nameof(IsPlanning), nameof(IsArticleListShown))]
     public partial ArticleEditViewModel? EditedArticle { get; private set; }
 
     public bool IsEditingArticle => EditedArticle is not null;
+
+    private enum ArticlesPanel
+    {
+        List,
+        Add,
+        Plan,
+    }
+
+    private ArticlesPanel _panel;
+
+    /// <summary>Khung dán bài mới đang mở phía trên danh sách.</summary>
+    public bool IsAdding => IsEditable && _panel == ArticlesPanel.Add;
+
+    /// <summary>Khung chia nhóm từ khóa đang mở thay cho danh sách.</summary>
+    public bool IsPlanning => IsEditable && _panel == ArticlesPanel.Plan && !IsEditingArticle;
+
+    public bool IsArticleListShown => !IsPlanning && !IsEditingArticle;
+
+    [RelayCommand(CanExecute = nameof(CanEditTopics))]
+    private void ToggleAdd() => Show(_panel == ArticlesPanel.Add ? ArticlesPanel.List : ArticlesPanel.Add);
+
+    [RelayCommand(CanExecute = nameof(CanEditTopics))]
+    private void ShowPlan() => Show(ArticlesPanel.Plan);
+
+    [RelayCommand]
+    private void ShowArticleList() => Show(ArticlesPanel.List);
+
+    private void Show(ArticlesPanel panel)
+    {
+        _panel = panel;
+        OnPropertyChanged(nameof(IsAdding));
+        OnPropertyChanged(nameof(IsPlanning));
+        OnPropertyChanged(nameof(IsArticleListShown));
+    }
 
     private const string OnlyTextFilesMessage = "Chỉ nhận tệp .txt (UTF-8), mỗi dòng một chủ đề.";
 
@@ -91,13 +125,13 @@ public sealed partial class CampaignEditorViewModel : ObservableObject
     public IReadOnlyList<KeyValuePair<CampaignContentType, string>> ContentTypeOptions => DisplayNames.ContentTypeOptions;
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsNew), nameof(IsEditable), nameof(HasCampaign), nameof(Title))]
-    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(AddTopicsCommand), nameof(ImportFileCommand), nameof(ImportFilesCommand), nameof(RemoveTopicCommand), nameof(ClearTopicsCommand), nameof(EditArticleCommand), nameof(SaveArticleCommand), nameof(MarkReadyCommand), nameof(BackToDraftCommand), nameof(CancelCampaignCommand))]
+    [NotifyPropertyChangedFor(nameof(IsNew), nameof(IsEditable), nameof(IsAdding), nameof(IsPlanning), nameof(IsArticleListShown), nameof(HasCampaign), nameof(Title))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(AddTopicsCommand), nameof(ToggleAddCommand), nameof(ShowPlanCommand), nameof(ImportFileCommand), nameof(ImportFilesCommand), nameof(RemoveTopicCommand), nameof(ClearTopicsCommand), nameof(EditArticleCommand), nameof(SaveArticleCommand), nameof(MarkReadyCommand), nameof(BackToDraftCommand), nameof(CancelCampaignCommand))]
     public partial Guid? CampaignId { get; private set; }
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(IsEditable))]
-    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(AddTopicsCommand), nameof(ImportFileCommand), nameof(ImportFilesCommand), nameof(RemoveTopicCommand), nameof(ClearTopicsCommand), nameof(EditArticleCommand), nameof(SaveArticleCommand), nameof(MarkReadyCommand), nameof(BackToDraftCommand), nameof(CancelCampaignCommand))]
+    [NotifyPropertyChangedFor(nameof(IsEditable), nameof(IsAdding), nameof(IsPlanning), nameof(IsArticleListShown))]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand), nameof(AddTopicsCommand), nameof(ToggleAddCommand), nameof(ShowPlanCommand), nameof(ImportFileCommand), nameof(ImportFilesCommand), nameof(RemoveTopicCommand), nameof(ClearTopicsCommand), nameof(EditArticleCommand), nameof(SaveArticleCommand), nameof(MarkReadyCommand), nameof(BackToDraftCommand), nameof(CancelCampaignCommand))]
     public partial CampaignState? State { get; private set; }
 
     [ObservableProperty]
@@ -294,6 +328,7 @@ public sealed partial class CampaignEditorViewModel : ObservableObject
         if (await ImportAsync(TopicsInput))
         {
             TopicsInput = string.Empty;
+            Show(ArticlesPanel.List);
         }
     }
 
@@ -407,6 +442,7 @@ public sealed partial class CampaignEditorViewModel : ObservableObject
             return false;
         }
 
+        Show(ArticlesPanel.List);
         StatusMessage = $"Đã lưu {articles.Count} bài.";
         return true;
     }
@@ -592,6 +628,7 @@ public sealed partial class CampaignEditorViewModel : ObservableObject
         {
             Plan.Reset();
             EditedArticle = null;
+            Show(ArticlesPanel.List);
         }
 
         _applying = true;
@@ -661,6 +698,7 @@ public sealed partial class CampaignEditorViewModel : ObservableObject
         StatusMessage = null;
         Topics.Clear();
         EditedArticle = null;
+        Show(ArticlesPanel.List);
         SelectedTab = 0;
         Plan.Reset();
         Written.Reset();

@@ -51,6 +51,13 @@ public sealed partial class CampaignListViewModel : ObservableObject
     [ObservableProperty]
     public partial CampaignState? StateFilter { get; set; }
 
+    /// <summary>Ẩn danh sách để phần chiến dịch rộng hơn.</summary>
+    [ObservableProperty]
+    public partial bool IsListHidden { get; private set; }
+
+    [RelayCommand]
+    private void ToggleList() => IsListHidden = !IsListHidden;
+
     public bool HasAnyCampaign => Items.Count > 0;
 
     /// <summary>Campaigns exist but none passes the filter.</summary>

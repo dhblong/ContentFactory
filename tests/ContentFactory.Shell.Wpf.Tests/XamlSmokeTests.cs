@@ -51,6 +51,11 @@ public sealed class XamlSmokeTests
         editor.TabLoad.GetAwaiter().GetResult();
         var view = new CampaignEditorView { DataContext = editor };
         Render(view);
+        Assert.True(IsShown(view, "Danh sách chủ đề"));
+        Assert.False(IsShown(view, "Nhóm từ khóa cần viết bài"));
+        editor.ShowPlanCommand.Execute(null);
+        Render(view);
+        Assert.False(IsShown(view, "Danh sách chủ đề"));
         Assert.True(IsShown(view, "Nhóm từ khóa cần viết bài"));
         Assert.False(IsShown(view, "Mở Cài đặt AI"));
         Assert.False(IsShown(view, "Danh sách bài đề xuất"));
@@ -70,9 +75,12 @@ public sealed class XamlSmokeTests
 
         editor.Plan.SaveCommand.ExecuteAsync(null).GetAwaiter().GetResult();
         Assert.Equal(["chủ đề nhập tay", "20 mẫu đèn ngủ đẹp cho phòng nhỏ"], editor.Topics.Select(t => t.Text));
+        Render(view);
+        Assert.True(IsShown(view, "Danh sách chủ đề"));
         editor.EditArticleCommand.Execute(editor.Topics[1]);
         Render(view);
         Assert.True(IsShown(view, "Yêu cầu thêm"));
+        Assert.False(IsShown(view, "Danh sách chủ đề"));
         editor.SelectedTab = CampaignEditorViewModel.PromptsTab;
         PumpUntil(editor.TabLoad);
         Render(view);
@@ -96,6 +104,28 @@ public sealed class XamlSmokeTests
         Render(view);
         Assert.True(IsShown(view, "Sửa nội dung bài viết"));
         Assert.False(IsShown(view, "Nội dung bài viết"));
+    });
+
+    /// <summary>Danh sách từng bị các khung cài đặt đẩy mất ở cỡ cửa sổ mặc định.</summary>
+    [Theory]
+    [InlineData(CampaignEditorViewModel.ArticlesTab, "Danh sách chủ đề", 760, 740, 450)]
+    [InlineData(CampaignEditorViewModel.ArticlesTab, "Danh sách chủ đề", 480, 560, 300)]
+    [InlineData(CampaignEditorViewModel.WrittenTab, "Danh sách bài đã viết", 760, 740, 350)]
+    [InlineData(CampaignEditorViewModel.WrittenTab, "Danh sách bài đã viết", 480, 560, 120)]
+    public void Article_lists_get_most_of_the_page(int tab, string name, double width, double height, double least) => WpfUiThread.Run(() =>
+    {
+        var service = new FakeCampaignService();
+        var editor = EditorVm.Create(service, new FakeDialogService());
+        PumpUntil(editor.LoadAsync(service.Seed("Đèn ngủ", CampaignState.Draft, [.. Enumerable.Range(1, 40).Select(i => $"Bài {i}")]).Id));
+        editor.SelectedTab = tab;
+        PumpUntil(editor.TabLoad);
+        var view = new CampaignEditorView { DataContext = editor };
+        view.Measure(new Size(width, height));
+        view.Arrange(new Rect(0, 0, width, height));
+        view.UpdateLayout();
+
+        var list = Descendants<System.Windows.Controls.ListBox>(view).Single(l => System.Windows.Automation.AutomationProperties.GetName(l) == name);
+        Assert.True(list.ActualHeight >= least, $"{list.ActualHeight}");
     });
 
     [Fact]

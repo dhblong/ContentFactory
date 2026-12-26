@@ -25,8 +25,13 @@
 
         <DockPanel Visibility="{Binding IsOpen, Converter={StaticResource BoolToVisibility}}">
             <!-- Fixed header: title, state, unsaved marker, actions -->
-            <Border DockPanel.Dock="Top" Padding="28,20,28,16" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
+            <Border DockPanel.Dock="Top" Padding="12,10,20,10" BorderBrush="{DynamicResource CardStrokeColorDefaultBrush}" BorderThickness="0,0,0,1">
                 <DockPanel>
+                    <Button DockPanel.Dock="Left" Style="{StaticResource ToolbarButton}" Margin="0,0,12,0" VerticalAlignment="Center"
+                            Command="{Binding DataContext.Campaigns.ToggleListCommand, RelativeSource={RelativeSource AncestorType=Window}}"
+                            ToolTip="Ẩn / hiện danh sách chiến dịch" AutomationProperties.Name="Ẩn hoặc hiện danh sách chiến dịch">
+                        <TextBlock Style="{StaticResource Icon}" Text="&#xF0DB;" />
+                    </Button>
                     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
                         <Button Style="{StaticResource PrimaryButton}" Command="{Binding SaveCommand}" ToolTip="Lưu (Ctrl+S)"
                                 AutomationProperties.Name="Lưu">
@@ -39,27 +44,27 @@
                                 ToolTip="Khóa chỉnh sửa, chiến dịch sẵn sàng để sinh nội dung" />
                         <Button Style="{StaticResource StateButton}" Content="Quay lại nháp" Command="{Binding BackToDraftCommand}"
                                 ToolTip="Mở khóa để chỉnh sửa tiếp" />
-                        <Button Style="{StaticResource StateButton}" Content="Hủy chiến dịch" Command="{Binding CancelCampaignCommand}" Margin="0"
+                        <Button Style="{StaticResource StateButton}" Content="Hủy" Command="{Binding CancelCampaignCommand}" Margin="0" ToolTip="Hủy chiến dịch" AutomationProperties.Name="Hủy chiến dịch"
                                 Foreground="{StaticResource DangerTextBrush}" />
                     </StackPanel>
                     <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="{Binding Title}" FontSize="20" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
-                        <StackPanel Orientation="Horizontal" Margin="0,6,0,0">
-                            <Border Style="{StaticResource StatusBadge}" Tag="{Binding State}">
+                        <TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" Margin="0,0,12,0" FontSize="17" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                        <DockPanel Margin="0,3,12,0">
+                            <Border DockPanel.Dock="Left" Style="{StaticResource StatusBadge}" Tag="{Binding State}" Margin="0,0,8,0">
                                 <TextBlock Style="{StaticResource StatusBadgeText}" />
                             </Border>
-                            <TextBlock Text="● Chưa lưu" Foreground="{StaticResource WarningTextBrush}" FontWeight="SemiBold" FontSize="12"
-                                       Margin="10,0,0,0" VerticalAlignment="Center"
+                            <TextBlock DockPanel.Dock="Left" Text="● Chưa lưu" Foreground="{StaticResource WarningTextBrush}" FontWeight="SemiBold" FontSize="12"
+                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
                                        Visibility="{Binding IsDirty, Converter={StaticResource BoolToVisibility}}" />
-                            <TextBlock Style="{StaticResource HintText}" Margin="10,0,0,0" VerticalAlignment="Center"
+                            <TextBlock Style="{StaticResource HintText}" Margin="0" VerticalAlignment="Center" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
                                        Text="Chỉ sửa được khi ở trạng thái Nháp."
                                        Visibility="{Binding IsEditable, Converter={StaticResource InverseBoolToVisibility}}" />
-                        </StackPanel>
+                        </DockPanel>
                     </StackPanel>
                 </DockPanel>
             </Border>
 
-            <TabControl SelectedIndex="{Binding SelectedTab}" BorderThickness="0" Background="Transparent" Margin="0,8,0,0">
+            <TabControl SelectedIndex="{Binding SelectedTab}" BorderThickness="0" Background="Transparent" Margin="0,4,0,0">
             <TabItem Header="Thiết lập">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel Margin="28,20,28,24" MaxWidth="980" HorizontalAlignment="Stretch">
@@ -172,181 +177,26 @@
             <TabItem.Header>
                 <TextBlock><Run Text="Bài viết" /><Run Text="{Binding Topics.Count, Mode=OneWay, StringFormat={} ({0})}" /></TextBlock>
             </TabItem.Header>
-            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                <StackPanel Margin="28,20,28,24" MaxWidth="980" HorizontalAlignment="Stretch">
-                    <!-- Split a keyword group into articles -->
-                    <Border Style="{StaticResource Card}" Visibility="{Binding IsEditable, Converter={StaticResource BoolToVisibility}}">
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource SectionTitle}" Text="Chia nhóm từ khóa thành bài viết" />
-
-                            <StackPanel Visibility="{Binding Plan.IsStart, Converter={StaticResource BoolToVisibility}}">
-                                <TextBlock Style="{StaticResource HintText}" Margin="0,0,0,8"
-                                           Text="AI gom các từ cùng mục đích tìm kiếm vào một bài. Bạn xem và sửa trước, app chỉ lưu khi bạn bấm Lưu." />
-                                <TextBlock Margin="0,0,0,8" TextWrapping="Wrap" Text="Kho chưa có nhóm nào. Hãy gom nhóm ở trang Từ khóa trước."
-                                           Visibility="{Binding Plan.HasNoGroups, Converter={StaticResource BoolToVisibility}}" />
-                                <DockPanel Margin="0,0,0,8" Visibility="{Binding Plan.HasAiModels, Converter={StaticResource InverseBoolToVisibility}}">
-                                    <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="8,0,0,0" Content="Mở Cài đặt"
-                                            Command="{Binding Plan.OpenSettingsCommand}" AutomationProperties.Name="Mở Cài đặt AI" />
-                                    <TextBlock Text="Chưa có AI nào được bật." VerticalAlignment="Center" />
-                                </DockPanel>
-                                <WrapPanel IsEnabled="{Binding Plan.IsIdle}">
-                                    <ComboBox Width="220" Margin="0,0,8,4" ItemsSource="{Binding Plan.Groups}" SelectedItem="{Binding Plan.SelectedGroup}" DisplayMemberPath="Name"
-                                              AutomationProperties.Name="Nhóm từ khóa cần viết bài" />
-                                    <ComboBox Width="200" Margin="0,0,8,4" ItemsSource="{Binding Plan.AiModels}" SelectedItem="{Binding Plan.SelectedAiModel}" DisplayMemberPath="Label"
-                                              AutomationProperties.Name="Chọn AI để chia bài" Visibility="{Binding Plan.ShowAiSelector, Converter={StaticResource BoolToVisibility}}" />
-                                    <Button Style="{StaticResource BtnSuccess}" Margin="0,0,12,4" Content="Chia thành bài viết" Command="{Binding Plan.PlanCommand}" />
-                                    <TextBlock Style="{StaticResource HintText}" Margin="0,0,0,4" VerticalAlignment="Center" Text="{Binding Plan.ScopeText}" />
-                                </WrapPanel>
+            <!-- Mỗi lúc một việc: danh sách bài, chia nhóm từ khóa, hoặc sửa một bài; danh sách luôn chiếm hết chỗ còn lại. -->
+            <Grid Margin="20,14,20,16" Background="Transparent" AllowDrop="True"
+                  PreviewDragEnter="OnTopicsDragOver" PreviewDragOver="OnTopicsDragOver" PreviewDrop="OnTopicsDrop">
+                <DockPanel Visibility="{Binding IsArticleListShown, Converter={StaticResource BoolToVisibility}}">
+                    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                        <Button Style="{StaticResource PrimaryButton}" Margin="0,0,8,4" Command="{Binding ToggleAddCommand}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xF067;" FontSize="12" />
+                                <TextBlock Text="Thêm bài" Margin="6,0,0,0" />
                             </StackPanel>
-
-                            <StackPanel Visibility="{Binding Plan.HasDrafts, Converter={StaticResource BoolToVisibility}}">
-                                <TextBlock Style="{StaticResource HintText}" Margin="0,0,0,8" Text="Bài không tick sẽ không được lưu. Chọn một bài để sửa hoặc chuyển từ khóa." />
-                                <Grid Height="470" IsEnabled="{Binding Plan.IsIdle}">
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="5*" />
-                                        <ColumnDefinition Width="16" />
-                                        <ColumnDefinition Width="6*" />
-                                    </Grid.ColumnDefinitions>
-                                    <ListBox ItemsSource="{Binding Plan.Drafts}" SelectedItem="{Binding Plan.SelectedDraft}" HorizontalContentAlignment="Stretch"
-                                             ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Danh sách bài đề xuất">
-                                        <ListBox.ItemTemplate>
-                                            <DataTemplate DataType="{x:Type vm:ArticleDraftViewModel}">
-                                                <DockPanel>
-                                                    <CheckBox DockPanel.Dock="Left" MinWidth="0" Margin="0,0,8,0" VerticalAlignment="Top" IsChecked="{Binding IsChecked}"
-                                                              AutomationProperties.Name="{Binding Title}" Visibility="{Binding IsArticle, Converter={StaticResource BoolToVisibility}}" />
-                                                    <StackPanel>
-                                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
-                                                        <TextBlock Style="{StaticResource HintText}" Margin="0,2,0,0" Text="{Binding SummaryText}" />
-                                                        <TextBlock Margin="0,2,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource WarningTextBrush}" Text="{Binding Warning}"
-                                                                   Visibility="{Binding Warning, Converter={StaticResource NullToCollapsed}}" />
-                                                    </StackPanel>
-                                                </DockPanel>
-                                            </DataTemplate>
-                                        </ListBox.ItemTemplate>
-                                    </ListBox>
-
-                                    <DockPanel Grid.Column="2" Visibility="{Binding Plan.SelectedDraft, Converter={StaticResource NullToCollapsed}}">
-                                        <StackPanel DockPanel.Dock="Top" Visibility="{Binding Plan.SelectedDraft.IsArticle, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
-                                            <TextBlock Style="{StaticResource FieldLabel}" Text="Tiêu đề gợi ý" Margin="0,0,0,4" />
-                                            <TextBox Text="{Binding Plan.SelectedDraft.Title, UpdateSourceTrigger=PropertyChanged}" MaxLength="500" AutomationProperties.Name="Tiêu đề bài đề xuất" />
-                                            <Grid>
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="110" /></Grid.ColumnDefinitions>
-                                                <StackPanel>
-                                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Người đọc tìm bài để" />
-                                                    <ComboBox ItemsSource="{Binding Plan.IntentOptions}" SelectedValuePath="Key" DisplayMemberPath="Value"
-                                                              SelectedValue="{Binding Plan.SelectedDraft.Intent}" HorizontalAlignment="Stretch" AutomationProperties.Name="Mục đích tìm kiếm" />
-                                                </StackPanel>
-                                                <StackPanel Grid.Column="2">
-                                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Số từ" />
-                                                    <TextBox Text="{Binding Plan.SelectedDraft.WordCount, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Độ dài bài đề xuất" />
-                                                </StackPanel>
-                                            </Grid>
-                                            <TextBlock Style="{StaticResource FieldLabel}" Text="Người đọc" />
-                                            <TextBox Text="{Binding Plan.SelectedDraft.Reader, UpdateSourceTrigger=PropertyChanged}" MaxLength="500" AutomationProperties.Name="Người đọc của bài đề xuất" />
-                                            <TextBlock Style="{StaticResource FieldLabel}" Text="Từ khóa chính" />
-                                            <ComboBox ItemsSource="{Binding Plan.SelectedDraft.Words}" SelectedItem="{Binding Plan.SelectedDraft.MainWord}" DisplayMemberPath="Label"
-                                                      HorizontalAlignment="Stretch" AutomationProperties.Name="Từ khóa chính của bài đề xuất" />
-                                        </StackPanel>
-                                        <StackPanel DockPanel.Dock="Bottom">
-                                            <ComboBox Margin="0,8,0,4" ItemsSource="{Binding Plan.MoveTargets}" SelectedItem="{Binding Plan.SelectedMoveTarget}" DisplayMemberPath="Name"
-                                                      HorizontalAlignment="Stretch" AutomationProperties.Name="Chuyển sang bài nào" />
-                                            <WrapPanel>
-                                                <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,0" Content="Chuyển từ đang tick" Command="{Binding Plan.MoveWordsCommand}" />
-                                                <Button Style="{StaticResource ToolbarButton}" Margin="0" Content="Gộp cả bài" Command="{Binding Plan.MergeCommand}"
-                                                        ToolTip="Chuyển mọi từ khóa sang bài đã chọn rồi bỏ bài này" />
-                                            </WrapPanel>
-                                        </StackPanel>
-                                        <TextBlock DockPanel.Dock="Top" Style="{StaticResource FieldLabel}" Text="Từ khóa · tick từ cần chuyển rồi chọn bài nhận ở dưới" />
-                                        <Border BorderBrush="{StaticResource BorderLightBrush}" BorderThickness="1" Padding="8,4">
-                                            <ScrollViewer VerticalScrollBarVisibility="Auto">
-                                                <ItemsControl ItemsSource="{Binding Plan.SelectedDraft.Words}">
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate DataType="{x:Type vm:ArticleWordViewModel}">
-                                                            <CheckBox MinHeight="24" Padding="6,0,0,0" Content="{Binding Label}" IsChecked="{Binding IsPicked}" />
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                            </ScrollViewer>
-                                        </Border>
-                                    </DockPanel>
-                                </Grid>
-                                <WrapPanel Margin="0,12,0,0">
-                                    <Button Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Content="{Binding Plan.SaveText}" Command="{Binding Plan.SaveCommand}" />
-                                    <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,0" Content="Chia lại từ chưa xếp được" Command="{Binding Plan.ReplanCommand}"
-                                            Visibility="{Binding Plan.HasUnassigned, Converter={StaticResource BoolToVisibility}}" />
-                                    <Button Style="{StaticResource ToolbarButton}" Margin="0" Content="Bỏ kết quả" Command="{Binding Plan.DiscardCommand}" />
-                                </WrapPanel>
-                            </StackPanel>
-
-                            <DockPanel Margin="0,8,0,0" Visibility="{Binding Plan.IsBusy, Converter={StaticResource BoolToVisibility}}">
-                                <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="0" Content="Hủy" Command="{Binding Plan.CancelCommand}" />
-                                <TextBlock DockPanel.Dock="Right" Text="{Binding Plan.ProgressText}" VerticalAlignment="Center" Margin="12,0" />
-                                <ProgressBar IsIndeterminate="True" Height="4" VerticalAlignment="Center" />
-                            </DockPanel>
-                            <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{StaticResource DangerTextBrush}" Text="{Binding Plan.ErrorText}"
-                                       Visibility="{Binding Plan.ErrorText, Converter={StaticResource NullToCollapsed}}" />
-                        </StackPanel>
-                    </Border>
-
-                    <!-- Edit one saved article -->
-                    <Border Style="{StaticResource Card}" Visibility="{Binding IsEditingArticle, Converter={StaticResource BoolToVisibility}}">
+                        </Button>
+                        <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,4" Content="Chia từ nhóm từ khóa" Command="{Binding ShowPlanCommand}"
+                                ToolTip="AI gom các từ cùng mục đích tìm kiếm thành từng bài" />
+                        <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,4" Content="Nhập tệp .txt…" Command="{Binding ImportFileCommand}" AutomationProperties.Name="Nhập từ tệp txt"
+                                ToolTip="Mỗi dòng một bài. Cũng có thể kéo thả tệp vào đây." />
+                        <Button Style="{StaticResource StateButton}" Margin="0,0,0,4" Foreground="{StaticResource DangerTextBrush}" Content="Xóa tất cả" Command="{Binding ClearTopicsCommand}" />
+                    </WrapPanel>
+                    <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="12" Visibility="{Binding IsAdding, Converter={StaticResource BoolToVisibility}}">
                         <StackPanel>
-                            <TextBlock Style="{StaticResource SectionTitle}" Text="Sửa bài viết" />
-                            <StackPanel DataContext="{Binding EditedArticle}">
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="Tiêu đề" Margin="0,0,0,4" />
-                                <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" MaxLength="500" AutomationProperties.Name="Tiêu đề bài viết" />
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                    <StackPanel>
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Người đọc tìm bài để" />
-                                        <ComboBox ItemsSource="{Binding IntentOptions}" SelectedValuePath="Key" DisplayMemberPath="Value" SelectedValue="{Binding Intent}"
-                                                  HorizontalAlignment="Stretch" AutomationProperties.Name="Mục đích tìm kiếm của bài" />
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Số từ" />
-                                        <TextBox Text="{Binding WordCount, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Độ dài bài viết" />
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Người đọc" />
-                                        <TextBox Text="{Binding Reader, UpdateSourceTrigger=PropertyChanged}" MaxLength="500" AutomationProperties.Name="Người đọc" />
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="2">
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Từ khóa chính" />
-                                        <TextBox Text="{Binding MainKeyword, UpdateSourceTrigger=PropertyChanged}" MaxLength="200" AutomationProperties.Name="Từ khóa chính" />
-                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Từ khóa phụ, mỗi dòng một từ" />
-                                        <TextBox Text="{Binding SecondaryKeywords, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Height="104" VerticalContentAlignment="Top"
-                                                 VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Từ khóa phụ" />
-                                    </StackPanel>
-                                </Grid>
-                                <TextBlock Style="{StaticResource FieldLabel}" Text="Yêu cầu thêm cho riêng bài này" />
-                                <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" MaxLength="2000" AcceptsReturn="True" TextWrapping="Wrap" Height="72"
-                                         VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Yêu cầu thêm" />
-                            </StackPanel>
-                            <WrapPanel Margin="0,12,0,0">
-                                <Button Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Content="Lưu bài" Command="{Binding SaveArticleCommand}" />
-                                <Button Style="{StaticResource ToolbarButton}" Margin="0" Content="Đóng, không lưu" Command="{Binding CloseArticleCommand}" />
-                            </WrapPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <Border x:Name="TopicsCard" Style="{StaticResource Card}" AllowDrop="True"
-                            PreviewDragEnter="OnTopicsDragOver" PreviewDragOver="OnTopicsDragOver" PreviewDrop="OnTopicsDrop"
-                            Visibility="{Binding HasCampaign, Converter={StaticResource BoolToVisibility}}">
-                        <StackPanel>
-                            <DockPanel Margin="0,0,0,8">
-                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                                    <Button Style="{StaticResource ToolbarButton}" Command="{Binding ImportFileCommand}" AutomationProperties.Name="Nhập từ tệp txt">
-                                        <StackPanel Orientation="Horizontal">
-                                            <TextBlock Style="{StaticResource Icon}" Text="&#xF07C;" FontSize="12" />
-                                            <TextBlock Text="Nhập tệp .txt…" Margin="6,0,0,0" />
-                                        </StackPanel>
-                                    </Button>
-                                    <Button Style="{StaticResource ToolbarButton}" Margin="0" Command="{Binding ClearTopicsCommand}"
-                                            Foreground="{StaticResource DangerTextBrush}" Content="Xóa tất cả" />
-                                </StackPanel>
-                                <TextBlock Style="{StaticResource SectionTitle}" Margin="0" VerticalAlignment="Center">
-                                    <Run Text="Bài viết / chủ đề" /><Run Text="{Binding Topics.Count, Mode=OneWay, StringFormat={} ({0})}"
-                                                                         Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
-                                </TextBlock>
-                            </DockPanel>
-
-                            <Grid IsEnabled="{Binding IsEditable}">
+                            <Grid>
                                 <TextBox Text="{Binding TopicsInput, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" TextWrapping="NoWrap"
                                          Height="110" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"
                                          VerticalContentAlignment="Top" AutomationProperties.Name="Chủ đề mới, mỗi dòng một bài" />
@@ -365,50 +215,213 @@
                                 <TextBlock Style="{StaticResource HintText}" Margin="0" VerticalAlignment="Center"
                                            Text="{Binding PendingTopicLines, StringFormat={}{0} dòng sẽ thêm · dòng trùng sẽ tự bỏ qua}" />
                             </DockPanel>
-
-                            <ListBox x:Name="TopicList" ItemsSource="{Binding Topics}" Margin="0,14,0,0" MaxHeight="460"
-                                     HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                                     VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
-                                     BorderThickness="0" Background="Transparent" AutomationProperties.Name="Danh sách chủ đề"
-                                     Visibility="{Binding Topics.Count, Converter={StaticResource ZeroToVisible}, ConverterParameter=Inverse}">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate>
-                                        <Grid>
-                                            <Grid.ColumnDefinitions>
-                                                <ColumnDefinition Width="48" />
-                                                <ColumnDefinition Width="*" />
-                                                <ColumnDefinition Width="Auto" />
-                                                <ColumnDefinition Width="Auto" />
-                                            </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding Number}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
-                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text}" />
-                                                <TextBlock Style="{StaticResource HintText}" Margin="0,2,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
-                                                           Text="{Binding SummaryText}" ToolTip="{Binding SummaryText}"
-                                                           Visibility="{Binding SummaryText, Converter={StaticResource NullToCollapsed}}" />
-                                            </StackPanel>
-                                            <Button Grid.Column="2" Style="{StaticResource ToolbarButton}" Margin="8,0,0,0" Content="Sửa"
-                                                    Command="{Binding DataContext.EditArticleCommand, ElementName=TopicList}" CommandParameter="{Binding}" />
-                                            <Button Grid.Column="3" Padding="6,3" Margin="8,0,0,0" ToolTip="Xóa chủ đề này"
-                                                    AutomationProperties.Name="Xóa chủ đề"
-                                                    Command="{Binding DataContext.RemoveTopicCommand, ElementName=TopicList}" CommandParameter="{Binding}">
-                                                <TextBlock Style="{StaticResource Icon}" Text="&#xF00D;" FontSize="11" />
-                                            </Button>
-                                        </Grid>
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                            <TextBlock Style="{StaticResource HintText}" Margin="0,14,0,0" HorizontalAlignment="Center"
-                                       Text="Chưa có chủ đề nào. Mỗi chủ đề × số biến thể sẽ thành các bài cần sinh."
-                                       Visibility="{Binding Topics.Count, Converter={StaticResource ZeroToVisible}}" />
                         </StackPanel>
                     </Border>
-                </StackPanel>
-            </ScrollViewer>
+                    <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" Foreground="{StaticResource WarningTextBrush}"
+                               Text="Kết quả chia bài chưa được lưu. Bấm &quot;Chia từ nhóm từ khóa&quot; để xem tiếp."
+                               Visibility="{Binding Plan.HasUnsavedWork, Converter={StaticResource BoolToVisibility}}" />
+                    <Grid>
+                    <ListBox x:Name="TopicList" ItemsSource="{Binding Topics}"
+                             HorizontalContentAlignment="Stretch" ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                             VirtualizingPanel.IsVirtualizing="True" VirtualizingPanel.VirtualizationMode="Recycling"
+                             BorderThickness="0" Background="Transparent" AutomationProperties.Name="Danh sách chủ đề"
+                             Visibility="{Binding Topics.Count, Converter={StaticResource ZeroToVisible}, ConverterParameter=Inverse}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="48" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Number}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
+                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding Text}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text}" />
+                                        <TextBlock Style="{StaticResource HintText}" Margin="0,2,0,0" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"
+                                                   Text="{Binding SummaryText}" ToolTip="{Binding SummaryText}"
+                                                   Visibility="{Binding SummaryText, Converter={StaticResource NullToCollapsed}}" />
+                                    </StackPanel>
+                                    <Button Grid.Column="2" Style="{StaticResource ToolbarButton}" Margin="8,0,0,0" Padding="10,3" MinHeight="28" Content="Sửa"
+                                            Command="{Binding DataContext.EditArticleCommand, ElementName=TopicList}" CommandParameter="{Binding}" />
+                                    <Button Grid.Column="3" Padding="6,3" Margin="8,0,0,0" ToolTip="Xóa chủ đề này"
+                                            AutomationProperties.Name="Xóa chủ đề"
+                                            Command="{Binding DataContext.RemoveTopicCommand, ElementName=TopicList}" CommandParameter="{Binding}">
+                                        <TextBlock Style="{StaticResource Icon}" Text="&#xF00D;" FontSize="11" />
+                                    </Button>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="380"
+                                Visibility="{Binding Topics.Count, Converter={StaticResource ZeroToVisible}}">
+                        <TextBlock Text="Chưa có bài nào" FontSize="16" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                        <TextBlock Style="{StaticResource HintText}" TextAlignment="Center"
+                                   Text="Bấm &quot;Thêm bài&quot; để dán danh sách tiêu đề, hoặc &quot;Chia từ nhóm từ khóa&quot; để AI lập danh sách bài." />
+                    </StackPanel>
+                    </Grid>
+                </DockPanel>
+
+                <!-- Split a keyword group into articles -->
+                <DockPanel Visibility="{Binding IsPlanning, Converter={StaticResource BoolToVisibility}}">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                        <Button Style="{StaticResource ToolbarButton}" Margin="0,0,12,0" Content="← Danh sách bài" Command="{Binding ShowArticleListCommand}" />
+                        <TextBlock Style="{StaticResource SectionTitle}" Margin="0" VerticalAlignment="Center" Text="Chia nhóm từ khóa thành bài viết" />
+                    </DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Visibility="{Binding Plan.IsStart, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Style="{StaticResource HintText}" Margin="0,0,0,8"
+                                   Text="AI gom các từ cùng mục đích tìm kiếm vào một bài. Bạn xem và sửa trước, app chỉ lưu khi bạn bấm Lưu." />
+                        <TextBlock Margin="0,0,0,8" TextWrapping="Wrap" Text="Kho chưa có nhóm nào. Hãy gom nhóm ở trang Từ khóa trước."
+                                   Visibility="{Binding Plan.HasNoGroups, Converter={StaticResource BoolToVisibility}}" />
+                        <DockPanel Margin="0,0,0,8" Visibility="{Binding Plan.HasAiModels, Converter={StaticResource InverseBoolToVisibility}}">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="8,0,0,0" Content="Mở Cài đặt"
+                                    Command="{Binding Plan.OpenSettingsCommand}" AutomationProperties.Name="Mở Cài đặt AI" />
+                            <TextBlock Text="Chưa có AI nào được bật." VerticalAlignment="Center" />
+                        </DockPanel>
+                        <WrapPanel IsEnabled="{Binding Plan.IsIdle}">
+                            <ComboBox Width="220" Margin="0,0,8,4" ItemsSource="{Binding Plan.Groups}" SelectedItem="{Binding Plan.SelectedGroup}" DisplayMemberPath="Name"
+                                      AutomationProperties.Name="Nhóm từ khóa cần viết bài" />
+                            <ComboBox Width="200" Margin="0,0,8,4" ItemsSource="{Binding Plan.AiModels}" SelectedItem="{Binding Plan.SelectedAiModel}" DisplayMemberPath="Label"
+                                      AutomationProperties.Name="Chọn AI để chia bài" Visibility="{Binding Plan.ShowAiSelector, Converter={StaticResource BoolToVisibility}}" />
+                            <Button Style="{StaticResource BtnSuccess}" Margin="0,0,12,4" Content="Chia thành bài viết" Command="{Binding Plan.PlanCommand}" />
+                            <TextBlock Style="{StaticResource HintText}" Margin="0,0,0,4" VerticalAlignment="Center" Text="{Binding Plan.ScopeText}" />
+                        </WrapPanel>
+                    </StackPanel>
+                    <DockPanel DockPanel.Dock="Bottom" Margin="0,8,0,0" Visibility="{Binding Plan.IsBusy, Converter={StaticResource BoolToVisibility}}">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="0" Content="Hủy" Command="{Binding Plan.CancelCommand}" />
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding Plan.ProgressText}" VerticalAlignment="Center" Margin="12,0" />
+                        <ProgressBar IsIndeterminate="True" Height="4" VerticalAlignment="Center" />
+                    </DockPanel>
+                    <TextBlock DockPanel.Dock="Bottom" Margin="0,8,0,0" TextWrapping="Wrap" Foreground="{StaticResource DangerTextBrush}" Text="{Binding Plan.ErrorText}"
+                               Visibility="{Binding Plan.ErrorText, Converter={StaticResource NullToCollapsed}}" />
+                    <WrapPanel DockPanel.Dock="Bottom" Margin="0,12,0,0" Visibility="{Binding Plan.HasDrafts, Converter={StaticResource BoolToVisibility}}">
+                        <Button Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Content="{Binding Plan.SaveText}" Command="{Binding Plan.SaveCommand}" />
+                        <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,0" Content="Chia lại từ chưa xếp được" Command="{Binding Plan.ReplanCommand}"
+                                Visibility="{Binding Plan.HasUnassigned, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Style="{StaticResource ToolbarButton}" Margin="0" Content="Bỏ kết quả" Command="{Binding Plan.DiscardCommand}" />
+                    </WrapPanel>
+                    <TextBlock DockPanel.Dock="Top" Style="{StaticResource HintText}" Margin="0,0,0,8" Text="Bài không tick sẽ không được lưu. Chọn một bài để sửa hoặc chuyển từ khóa."
+                               Visibility="{Binding Plan.HasDrafts, Converter={StaticResource BoolToVisibility}}" />
+                    <Grid>
+                    <Grid Visibility="{Binding Plan.HasDrafts, Converter={StaticResource BoolToVisibility}}" IsEnabled="{Binding Plan.IsIdle}">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="5*" />
+                            <ColumnDefinition Width="16" />
+                            <ColumnDefinition Width="6*" />
+                        </Grid.ColumnDefinitions>
+                        <ListBox ItemsSource="{Binding Plan.Drafts}" SelectedItem="{Binding Plan.SelectedDraft}" HorizontalContentAlignment="Stretch"
+                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Danh sách bài đề xuất">
+                            <ListBox.ItemTemplate>
+                                <DataTemplate DataType="{x:Type vm:ArticleDraftViewModel}">
+                                    <DockPanel>
+                                        <CheckBox DockPanel.Dock="Left" MinWidth="0" Margin="0,0,8,0" VerticalAlignment="Top" IsChecked="{Binding IsChecked}"
+                                                  AutomationProperties.Name="{Binding Title}" Visibility="{Binding IsArticle, Converter={StaticResource BoolToVisibility}}" />
+                                        <StackPanel>
+                                            <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap" />
+                                            <TextBlock Style="{StaticResource HintText}" Margin="0,2,0,0" Text="{Binding SummaryText}" />
+                                            <TextBlock Margin="0,2,0,0" FontSize="12" TextWrapping="Wrap" Foreground="{StaticResource WarningTextBrush}" Text="{Binding Warning}"
+                                                       Visibility="{Binding Warning, Converter={StaticResource NullToCollapsed}}" />
+                                        </StackPanel>
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ListBox.ItemTemplate>
+                        </ListBox>
+                        <DockPanel Grid.Column="2" Visibility="{Binding Plan.SelectedDraft, Converter={StaticResource NullToCollapsed}}">
+                            <StackPanel DockPanel.Dock="Top" Visibility="{Binding Plan.SelectedDraft.IsArticle, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}">
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="Tiêu đề gợi ý" Margin="0,0,0,4" />
+                                <TextBox Text="{Binding Plan.SelectedDraft.Title, UpdateSourceTrigger=PropertyChanged}" MaxLength="500" AutomationProperties.Name="Tiêu đề bài đề xuất" />
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="110" /></Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Người đọc tìm bài để" />
+                                        <ComboBox ItemsSource="{Binding Plan.IntentOptions}" SelectedValuePath="Key" DisplayMemberPath="Value"
+                                                  SelectedValue="{Binding Plan.SelectedDraft.Intent}" HorizontalAlignment="Stretch" AutomationProperties.Name="Mục đích tìm kiếm" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Số từ" />
+                                        <TextBox Text="{Binding Plan.SelectedDraft.WordCount, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Độ dài bài đề xuất" />
+                                    </StackPanel>
+                                </Grid>
+                                <Grid>
+                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="12" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                    <StackPanel>
+                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Người đọc" />
+                                        <TextBox Text="{Binding Plan.SelectedDraft.Reader, UpdateSourceTrigger=PropertyChanged}" MaxLength="500" AutomationProperties.Name="Người đọc của bài đề xuất" />
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="2">
+                                        <TextBlock Style="{StaticResource FieldLabel}" Text="Từ khóa chính" />
+                                        <ComboBox ItemsSource="{Binding Plan.SelectedDraft.Words}" SelectedItem="{Binding Plan.SelectedDraft.MainWord}" DisplayMemberPath="Label"
+                                                  HorizontalAlignment="Stretch" AutomationProperties.Name="Từ khóa chính của bài đề xuất" />
+                                    </StackPanel>
+                                </Grid>
+                            </StackPanel>
+                            <StackPanel DockPanel.Dock="Bottom">
+                                <ComboBox Margin="0,8,0,4" ItemsSource="{Binding Plan.MoveTargets}" SelectedItem="{Binding Plan.SelectedMoveTarget}" DisplayMemberPath="Name"
+                                          HorizontalAlignment="Stretch" AutomationProperties.Name="Chuyển sang bài nào" />
+                                <WrapPanel>
+                                    <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,0" Content="Chuyển từ đang tick" Command="{Binding Plan.MoveWordsCommand}" />
+                                    <Button Style="{StaticResource ToolbarButton}" Margin="0" Content="Gộp cả bài" Command="{Binding Plan.MergeCommand}"
+                                            ToolTip="Chuyển mọi từ khóa sang bài đã chọn rồi bỏ bài này" />
+                                </WrapPanel>
+                            </StackPanel>
+                            <TextBlock DockPanel.Dock="Top" Style="{StaticResource FieldLabel}" Text="Từ khóa · tick từ cần chuyển rồi chọn bài nhận ở dưới" />
+                            <Border BorderBrush="{StaticResource BorderLightBrush}" BorderThickness="1" Padding="8,4">
+                                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl ItemsSource="{Binding Plan.SelectedDraft.Words}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate DataType="{x:Type vm:ArticleWordViewModel}">
+                                                <CheckBox MinHeight="24" Padding="6,0,0,0" Content="{Binding Label}" IsChecked="{Binding IsPicked}" />
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </ScrollViewer>
+                            </Border>
+                        </DockPanel>
+                    </Grid>
+                    </Grid>
+                </DockPanel>
+
+                <!-- Edit one saved article -->
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Visibility="{Binding IsEditingArticle, Converter={StaticResource BoolToVisibility}}">
+                    <StackPanel MaxWidth="980" Margin="0,0,12,0">
+                        <TextBlock Style="{StaticResource SectionTitle}" Text="Sửa bài viết" />
+                        <StackPanel DataContext="{Binding EditedArticle}">
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Tiêu đề" Margin="0,0,0,4" />
+                            <TextBox Text="{Binding Title, UpdateSourceTrigger=PropertyChanged}" MaxLength="500" AutomationProperties.Name="Tiêu đề bài viết" />
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="16" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Người đọc tìm bài để" />
+                                    <ComboBox ItemsSource="{Binding IntentOptions}" SelectedValuePath="Key" DisplayMemberPath="Value" SelectedValue="{Binding Intent}"
+                                              HorizontalAlignment="Stretch" AutomationProperties.Name="Mục đích tìm kiếm của bài" />
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Số từ" />
+                                    <TextBox Text="{Binding WordCount, UpdateSourceTrigger=LostFocus}" AutomationProperties.Name="Độ dài bài viết" />
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Người đọc" />
+                                    <TextBox Text="{Binding Reader, UpdateSourceTrigger=PropertyChanged}" MaxLength="500" AutomationProperties.Name="Người đọc" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2">
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Từ khóa chính" />
+                                    <TextBox Text="{Binding MainKeyword, UpdateSourceTrigger=PropertyChanged}" MaxLength="200" AutomationProperties.Name="Từ khóa chính" />
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Từ khóa phụ, mỗi dòng một từ" />
+                                    <TextBox Text="{Binding SecondaryKeywords, UpdateSourceTrigger=PropertyChanged}" AcceptsReturn="True" Height="104" VerticalContentAlignment="Top"
+                                             VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Từ khóa phụ" />
+                                </StackPanel>
+                            </Grid>
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Yêu cầu thêm cho riêng bài này" />
+                            <TextBox Text="{Binding Notes, UpdateSourceTrigger=PropertyChanged}" MaxLength="2000" AcceptsReturn="True" TextWrapping="Wrap" Height="72"
+                                     VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Yêu cầu thêm" />
+                        </StackPanel>
+                        <WrapPanel Margin="0,12,0,0">
+                            <Button Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Content="Lưu bài" Command="{Binding SaveArticleCommand}" />
+                            <Button Style="{StaticResource ToolbarButton}" Margin="0" Content="Đóng, không lưu" Command="{Binding CloseArticleCommand}" />
+                        </WrapPanel>
+                    </StackPanel>
+                </ScrollViewer>
+            </Grid>
             </TabItem>
 
             <TabItem Header="Prompt" IsEnabled="{Binding HasCampaign}">
-                <DockPanel Margin="28,20,28,24">
+                <DockPanel Margin="20,14,20,16">
                     <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
                         <WrapPanel>
                             <Button Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Content="Chép prompt đang xem" Command="{Binding Prompts.CopyCommand}" />
@@ -487,86 +500,91 @@
                 </DockPanel>
             </TabItem>
             <TabItem Header="Bài đã viết" IsEnabled="{Binding HasCampaign}">
-                <DockPanel Margin="28,20,28,24" DataContext="{Binding Written}">
-                    <Grid DockPanel.Dock="Top">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="16" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Border Grid.Column="2" Style="{StaticResource Card}">
-                        <StackPanel>
-                            <WrapPanel IsEnabled="{Binding IsIdle}">
-                                <StackPanel Margin="0,0,12,8">
-                                    <TextBlock Style="{StaticResource FieldLabel}" Margin="0,0,0,4" Text="AI chấm văn phong" />
-                                    <ComboBox Width="220" ItemsSource="{Binding AiModels}" SelectedItem="{Binding SelectedReviewModel}" DisplayMemberPath="Label" AutomationProperties.Name="AI chấm văn phong" />
-                                </StackPanel>
-                                <StackPanel Margin="0,0,0,8">
-                                    <TextBlock Style="{StaticResource FieldLabel}" Margin="0,0,0,4" Text="Sửa bài dưới (điểm)" />
-                                    <TextBox Width="130" HorizontalAlignment="Left" MaxLength="3" Text="{Binding ThresholdText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Ngưỡng điểm"
-                                             ToolTip="Bài dưới điểm này được AI sửa một lần rồi chấm lại. Đặt 0 nếu không muốn AI tự sửa." />
-                                </StackPanel>
-                            </WrapPanel>
-                            <CheckBox Margin="0,0,0,8" Content="Chấm ngay sau khi viết" IsChecked="{Binding ReviewAfterWriting}" IsEnabled="{Binding IsIdle}" />
-                            <WrapPanel>
-                                <Button Style="{StaticResource BtnSuccess}" Margin="0,0,8,4" Content="{Binding ReviewButtonText}" Command="{Binding ReviewCommand}" />
-                                <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,4" Content="{Binding ReworkText}" Command="{Binding ReworkCommand}" ToolTip="AI viết bài viết lại theo ghi chú của anh" />
-                                <Button Style="{StaticResource ToolbarButton}" Margin="0,0,0,4" Content="{Binding BulkApproveText}" Command="{Binding BulkApproveCommand}" ToolTip="Chỉ gồm bài không có cảnh báo nào" />
-                            </WrapPanel>
-                            <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding ReviewSummary}" />
-                        </StackPanel>
+                <DockPanel Margin="20,14,20,16" DataContext="{Binding Written}">
+                    <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8" Visibility="{Binding HasAiModels, Converter={StaticResource InverseBoolToVisibility}}">
+                        <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="8,0,0,0" Content="Mở Cài đặt"
+                                Command="{Binding OpenSettingsCommand}" AutomationProperties.Name="Mở Cài đặt AI để viết bài" />
+                        <TextBlock Text="Chưa có AI nào được bật." VerticalAlignment="Center" />
+                    </DockPanel>
+                    <WrapPanel DockPanel.Dock="Top">
+                        <Button Style="{StaticResource PrimaryButton}" Margin="0,0,8,6" Content="{Binding TrialText}" Command="{Binding TrialCommand}"
+                                ToolTip="Viết các bài đang tick để xem trước. Chỉ dùng khi chiến dịch còn Nháp."
+                                Visibility="{Binding CanChooseTrial, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Style="{StaticResource BtnSuccess}" Margin="0,0,8,6" Content="Viết tất cả" Command="{Binding WriteAllCommand}"
+                                ToolTipService.ShowOnDisabled="True" ToolTip="Bấm Đánh dấu sẵn sàng trước, rồi viết tất cả."
+                                Visibility="{Binding IsFullRunVisible, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Style="{StaticResource BtnSuccess}" Margin="0,0,8,6" Content="Chạy tiếp" Command="{Binding ResumeCommand}"
+                                Visibility="{Binding IsResumeVisible, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,6" Content="Tạm dừng" Command="{Binding PauseCommand}" ToolTip="Viết nốt các bài đang dở rồi dừng"
+                                Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,6" Content="Dừng ngay" Command="{Binding StopCommand}" ToolTip="Bỏ các bài đang viết dở; chạy tiếp sẽ viết lại từ đầu"
+                                Foreground="{StaticResource DangerTextBrush}" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" />
+                        <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,6" Content="{Binding ReviewButtonText}" Command="{Binding ReviewCommand}" />
+                        <!-- Chỉ hiện khi có bài để làm. -->
+                        <Button Style="{StaticResource StateButton}" Margin="0,0,8,6" Content="{Binding RetryText}" Command="{Binding RetryFailedCommand}" />
+                        <Button Style="{StaticResource StateButton}" Margin="0,0,8,6" Content="{Binding ReworkText}" Command="{Binding ReworkCommand}" ToolTip="AI viết bài viết lại theo ghi chú của bạn" />
+                        <Button Style="{StaticResource StateButton}" Margin="0,0,8,6" Content="{Binding BulkApproveText}" Command="{Binding BulkApproveCommand}" ToolTip="Chỉ gồm bài không có cảnh báo nào" />
+                        <ToggleButton x:Name="WriteOptions" Margin="0,0,0,6" Padding="12,6" MinHeight="34" ToolTip="Chọn AI, số bài cùng lúc, trần chi phí và cách chấm"
+                                      AutomationProperties.Name="Tùy chọn viết và chấm bài">
+                            <StackPanel Orientation="Horizontal">
+                                <StackPanel.Style>
+                                    <Style TargetType="StackPanel">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding IsChecked, ElementName=WriteOptions}" Value="True">
+                                                <Setter Property="TextElement.Foreground" Value="{StaticResource OnPrimaryBrush}" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </StackPanel.Style>
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xF1DE;" FontSize="12" />
+                                <TextBlock Margin="6,0,0,0"><Run Text="Tùy chọn" /><Run Text="{Binding SelectedAiModel.Name, Mode=OneWay, StringFormat={} · {0}}" /></TextBlock>
+                            </StackPanel>
+                        </ToggleButton>
+                    </WrapPanel>
+                    <Border DockPanel.Dock="Top" Style="{StaticResource Card}" Padding="12,10,12,2" Margin="0,2,0,8"
+                            Visibility="{Binding IsChecked, ElementName=WriteOptions, Converter={StaticResource BoolToVisibility}}">
+                        <WrapPanel IsEnabled="{Binding IsIdle}">
+                            <StackPanel Margin="0,0,12,8">
+                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,0,0,4" Text="AI viết bài" />
+                                <ComboBox Width="190" ItemsSource="{Binding AiModels}" SelectedItem="{Binding SelectedAiModel}" DisplayMemberPath="Label" AutomationProperties.Name="AI viết bài" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,12,8">
+                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,0,0,4" Text="Số bài cùng lúc" />
+                                <TextBox Width="110" HorizontalAlignment="Left" MaxLength="2" Text="{Binding ParallelText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Số bài viết cùng lúc" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,12,8">
+                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,0,0,4" Text="{Binding CapLabel}" />
+                                <TextBox Width="130" HorizontalAlignment="Left" MaxLength="20" Text="{Binding CapText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Trần chi phí"
+                                         ToolTip="Tính cho cả chiến dịch, gồm bài thử và bài viết lại. Để trống nếu không đặt trần." />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,12,8">
+                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,0,0,4" Text="AI chấm văn phong" />
+                                <ComboBox Width="190" ItemsSource="{Binding AiModels}" SelectedItem="{Binding SelectedReviewModel}" DisplayMemberPath="Label" AutomationProperties.Name="AI chấm văn phong" />
+                            </StackPanel>
+                            <StackPanel Margin="0,0,12,8">
+                                <TextBlock Style="{StaticResource FieldLabel}" Margin="0,0,0,4" Text="Sửa bài dưới (điểm)" />
+                                <TextBox Width="130" HorizontalAlignment="Left" MaxLength="3" Text="{Binding ThresholdText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Ngưỡng điểm"
+                                         ToolTip="Bài dưới điểm này được AI sửa một lần rồi chấm lại. Đặt 0 nếu không muốn AI tự sửa." />
+                            </StackPanel>
+                            <CheckBox Margin="0,0,0,8" VerticalAlignment="Bottom" Content="Chấm ngay sau khi viết" IsChecked="{Binding ReviewAfterWriting}" />
+                        </WrapPanel>
                     </Border>
-                    <Border Style="{StaticResource Card}">
-                        <StackPanel>
-                            <DockPanel Margin="0,0,0,8" Visibility="{Binding HasAiModels, Converter={StaticResource InverseBoolToVisibility}}">
-                                <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="8,0,0,0" Content="Mở Cài đặt"
-                                        Command="{Binding OpenSettingsCommand}" AutomationProperties.Name="Mở Cài đặt AI để viết bài" />
-                                <TextBlock Text="Chưa có AI nào được bật." VerticalAlignment="Center" />
-                            </DockPanel>
-                            <WrapPanel IsEnabled="{Binding IsIdle}">
-                                <StackPanel Margin="0,0,12,8">
-                                    <TextBlock Style="{StaticResource FieldLabel}" Margin="0,0,0,4" Text="AI viết bài" />
-                                    <ComboBox Width="220" ItemsSource="{Binding AiModels}" SelectedItem="{Binding SelectedAiModel}" DisplayMemberPath="Label" AutomationProperties.Name="AI viết bài" />
-                                </StackPanel>
-                                <StackPanel Margin="0,0,12,8">
-                                    <TextBlock Style="{StaticResource FieldLabel}" Margin="0,0,0,4" Text="Số bài viết cùng lúc" />
-                                    <TextBox Width="130" HorizontalAlignment="Left" MaxLength="2" Text="{Binding ParallelText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Số bài viết cùng lúc" />
-                                </StackPanel>
-                                <StackPanel Margin="0,0,0,8">
-                                    <TextBlock Style="{StaticResource FieldLabel}" Margin="0,0,0,4" Text="{Binding CapLabel}" />
-                                    <TextBox Width="160" HorizontalAlignment="Left" MaxLength="20" Text="{Binding CapText, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="Trần chi phí"
-                                             ToolTip="Tính cho cả chiến dịch, gồm bài thử và bài viết lại. Để trống nếu không đặt trần." />
-                                </StackPanel>
-                            </WrapPanel>
-                            <WrapPanel>
-                                <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,4" Content="{Binding TrialText}" Command="{Binding TrialCommand}"
-                                        ToolTip="Viết các bài đang tick để xem trước. Chỉ dùng khi chiến dịch còn Nháp."
-                                        Visibility="{Binding CanChooseTrial, Converter={StaticResource BoolToVisibility}}" />
-                                <Button Style="{StaticResource BtnSuccess}" Margin="0,0,8,4" Content="Viết tất cả" Command="{Binding WriteAllCommand}"
-                                        ToolTipService.ShowOnDisabled="True" ToolTip="Bấm Đánh dấu sẵn sàng trước, rồi viết tất cả."
-                                        Visibility="{Binding IsFullRunVisible, Converter={StaticResource BoolToVisibility}}" />
-                                <Button Style="{StaticResource BtnSuccess}" Margin="0,0,8,4" Content="Chạy tiếp" Command="{Binding ResumeCommand}"
-                                        Visibility="{Binding IsResumeVisible, Converter={StaticResource BoolToVisibility}}" />
-                                <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,4" Content="{Binding RetryText}" Command="{Binding RetryFailedCommand}" />
-                                <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,4" Content="Tạm dừng" Command="{Binding PauseCommand}" ToolTip="Viết nốt các bài đang dở rồi dừng"
-                                        Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" />
-                                <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,4" Content="Dừng ngay" Command="{Binding StopCommand}" ToolTip="Bỏ các bài đang viết dở; chạy tiếp sẽ viết lại từ đầu"
-                                        Foreground="{StaticResource DangerTextBrush}" Visibility="{Binding IsRunning, Converter={StaticResource BoolToVisibility}}" />
-                            </WrapPanel>
-                            <ProgressBar Height="6" Margin="0,6,0,0" Minimum="0" Maximum="{Binding TotalCount, Mode=OneWay}" Value="{Binding DoneCount, Mode=OneWay}"
-                                         Visibility="{Binding IsShownRunning, Converter={StaticResource BoolToVisibility}}" />
-                            <ProgressBar IsIndeterminate="True" Height="3" Margin="0,4,0,0" Visibility="{Binding IsShownRunning, Converter={StaticResource BoolToVisibility}}" />
-                            <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding ProgressText}" />
-                            <TextBlock Style="{StaticResource HintText}" Margin="0,2,0,0" Text="{Binding EstimateText}" />
-                            <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{StaticResource WarningTextBrush}" Text="{Binding Warning}"
-                                       Visibility="{Binding Warning, Converter={StaticResource NullToCollapsed}}" />
-                            <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{StaticResource DangerTextBrush}" Text="{Binding ErrorText}" AutomationProperties.LiveSetting="Assertive"
-                                       Visibility="{Binding ErrorText, Converter={StaticResource NullToCollapsed}}" />
-                            <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" FontWeight="Medium" Text="{Binding Notice}" AutomationProperties.LiveSetting="Polite"
-                                       Visibility="{Binding Notice, Converter={StaticResource NullToCollapsed}}" />
-                        </StackPanel>
-                    </Border>
-                    </Grid>
+                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+                        <ProgressBar Height="6" Margin="0,2,0,0" Minimum="0" Maximum="{Binding TotalCount, Mode=OneWay}" Value="{Binding DoneCount, Mode=OneWay}"
+                                     Visibility="{Binding IsShownRunning, Converter={StaticResource BoolToVisibility}}" />
+                        <ProgressBar IsIndeterminate="True" Height="3" Margin="0,4,0,4" Visibility="{Binding IsShownRunning, Converter={StaticResource BoolToVisibility}}" />
+                        <WrapPanel>
+                            <TextBlock Margin="0,0,12,0" TextWrapping="Wrap" Text="{Binding ProgressText}" />
+                            <TextBlock Style="{StaticResource HintText}" Margin="0,1,0,0" Text="{Binding EstimateText}" />
+                        </WrapPanel>
+                        <TextBlock Style="{StaticResource HintText}" Margin="0,2,0,0" Text="{Binding ReviewSummary}" />
+                        <TextBlock Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{StaticResource WarningTextBrush}" Text="{Binding Warning}"
+                                   Visibility="{Binding Warning, Converter={StaticResource NullToCollapsed}}" />
+                        <TextBlock Margin="0,2,0,0" TextWrapping="Wrap" Foreground="{StaticResource DangerTextBrush}" Text="{Binding ErrorText}" AutomationProperties.LiveSetting="Assertive"
+                                   Visibility="{Binding ErrorText, Converter={StaticResource NullToCollapsed}}" />
+                        <TextBlock Margin="0,2,0,0" TextWrapping="Wrap" FontWeight="Medium" Text="{Binding Notice}" AutomationProperties.LiveSetting="Polite"
+                                   Visibility="{Binding Notice, Converter={StaticResource NullToCollapsed}}" />
+                    </StackPanel>
                     <Grid>
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="2*" />
@@ -574,13 +592,33 @@
                             <ColumnDefinition Width="3*" />
                         </Grid.ColumnDefinitions>
                         <DockPanel>
-                            <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
-                                <ComboBox Width="230" Margin="0,0,8,4" ItemsSource="{Binding FilterOptions}" SelectedValuePath="Key" DisplayMemberPath="Value" SelectedValue="{Binding Filter}"
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                                <!-- Khi bảng đang mở, bấm lại nút chỉ để đóng bảng. -->
+                                <Border DockPanel.Dock="Right" Margin="6,0,0,0">
+                                    <Border.Style>
+                                        <Style TargetType="Border">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsOpen, ElementName=ExportPopup}" Value="True">
+                                                    <Setter Property="IsHitTestVisible" Value="False" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Border.Style>
+                                    <ToggleButton x:Name="ExportToggle" Padding="12,6" MinHeight="34" Content="Xuất" ToolTip="Xuất bài ra tệp" />
+                                </Border>
+                                <Popup x:Name="ExportPopup" PlacementTarget="{Binding ElementName=ExportToggle}" Placement="Bottom" StaysOpen="False" AllowsTransparency="True"
+                                       IsOpen="{Binding IsChecked, ElementName=ExportToggle, Mode=TwoWay}">
+                                    <Border Style="{StaticResource Card}" Padding="12" Margin="0,4,8,8">
+                                        <StackPanel>
+                                            <CheckBox MinWidth="0" Margin="0,0,0,8" Content="Chỉ bài đã duyệt" IsChecked="{Binding ExportOnlyApproved}" />
+                                            <Button Style="{StaticResource ToolbarButton}" Margin="0,0,0,6" Content="Xuất .md…" Command="{Binding ExportMarkdownCommand}" />
+                                            <Button Style="{StaticResource ToolbarButton}" Margin="0" Content="Xuất .html…" Command="{Binding ExportHtmlCommand}" />
+                                        </StackPanel>
+                                    </Border>
+                                </Popup>
+                                <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding FilterOptions}" SelectedValuePath="Key" DisplayMemberPath="Value" SelectedValue="{Binding Filter}"
                                           AutomationProperties.Name="Lọc bài đã viết" />
-                                <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,4" Content="Xuất .md…" Command="{Binding ExportMarkdownCommand}" />
-                                <Button Style="{StaticResource ToolbarButton}" Margin="0,0,0,4" Content="Xuất .html…" Command="{Binding ExportHtmlCommand}" />
-                                <CheckBox Margin="8,0,0,4" MinWidth="0" VerticalAlignment="Center" Content="Chỉ bài đã duyệt" IsChecked="{Binding ExportOnlyApproved}" />
-                            </WrapPanel>
+                            </DockPanel>
                             <ListBox IsEnabled="{Binding IsNotEditing}" ItemsSource="{Binding VisibleItems}" SelectedItem="{Binding Selected}" HorizontalContentAlignment="Stretch"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled" AutomationProperties.Name="Danh sách bài đã viết">
                                 <ListBox.ItemTemplate>
@@ -616,11 +654,13 @@
                                      AutomationProperties.Name="Sửa nội dung bài viết" />
                         </DockPanel>
                         <Grid Grid.Column="2" Visibility="{Binding IsNotEditing, Converter={StaticResource BoolToVisibility}}">
+                        <TextBlock Style="{StaticResource HintText}" HorizontalAlignment="Center" VerticalAlignment="Center" Text="Chọn một bài ở danh sách bên trái để đọc."
+                                   Visibility="{Binding HasSelection, Converter={StaticResource InverseBoolToVisibility}}" />
                         <DockPanel Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibility}}">
                             <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,4">
                                 <ComboBox Width="250" Margin="0,0,8,4" ItemsSource="{Binding Versions}" SelectedItem="{Binding SelectedVersion}" DisplayMemberPath="Name" AutomationProperties.Name="Phiên bản của bài"
                                           Visibility="{Binding HasManyVersions, Converter={StaticResource BoolToVisibility}}" />
-                                <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,4" Content="Chép Markdown" Command="{Binding CopyMarkdownCommand}" />
+                                <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,4" Content="Chép .md" ToolTip="Chép bài dạng Markdown" Command="{Binding CopyMarkdownCommand}" />
                                 <Button Style="{StaticResource ToolbarButton}" Margin="0,0,8,4" Content="Chép HTML" Command="{Binding CopyHtmlCommand}" />
                                 <Button Style="{StaticResource ToolbarButton}" Margin="0,0,0,4" Content="Viết bài này" Command="{Binding RewriteCommand}" ToolTip="Viết hoặc viết lại riêng bài đang chọn. Bản cũ vẫn được giữ." />
                                 <Button Style="{StaticResource ToolbarButton}" Margin="8,0,0,4" Content="Chấm bài này" Command="{Binding RejudgeCommand}" ToolTip="Chấm hoặc chấm lại riêng bài đang chọn" />

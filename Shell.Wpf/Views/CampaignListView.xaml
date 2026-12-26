@@ -15,7 +15,7 @@
                     <TextBlock Text="Tạo mới" Margin="6,0,0,0" />
                 </StackPanel>
             </Button>
-            <TextBlock Style="{StaticResource CardTitle}" Text="Danh sách chiến dịch" />
+            <TextBlock Style="{StaticResource CardTitle}" Text="Chiến dịch" />
         </DockPanel>
 
         <Grid DockPanel.Dock="Top" Margin="0,0,0,8">

@@ -31,6 +31,32 @@ public sealed class CampaignEditorViewModelTests
     }
 
     [Fact]
+    public async Task Article_tab_shows_one_task_at_a_time_and_returns_to_the_list()
+    {
+        await _editor.LoadAsync(_service.Seed("Đèn", CampaignState.Draft, "Bài một").Id);
+        (bool List, bool Adding, bool Planning, bool Editing) Shown() => (_editor.IsArticleListShown, _editor.IsAdding, _editor.IsPlanning, _editor.IsEditingArticle);
+        Assert.Equal((true, false, false, false), Shown());
+
+        _editor.ToggleAddCommand.Execute(null);
+        Assert.Equal((true, true, false, false), Shown());
+        _editor.TopicsInput = "Bài hai";
+        await _editor.AddTopicsCommand.ExecuteAsync(null);
+        Assert.Equal((true, false, false, false), Shown());
+
+        _editor.EditArticleCommand.Execute(_editor.Topics[0]);
+        Assert.Equal((false, false, false, true), Shown());
+        await _editor.SaveArticleCommand.ExecuteAsync(null);
+        Assert.Equal((true, false, false, false), Shown());
+
+        // Hết Nháp thì không còn chia bài được, nên phải thấy lại danh sách.
+        _editor.ShowPlanCommand.Execute(null);
+        Assert.Equal((false, false, true, false), Shown());
+        await _editor.MarkReadyCommand.ExecuteAsync(null);
+        Assert.Equal((true, false, false, false), Shown());
+        Assert.False(_editor.ShowPlanCommand.CanExecute(null));
+    }
+
+    [Fact]
     public void Pending_topic_lines_counts_non_blank_lines()
     {
         _editor.StartNew();

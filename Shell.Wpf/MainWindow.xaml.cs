@@ -24,6 +24,22 @@ public partial class MainWindow : Window
         AiActivity.DataContext = activity;
     }
 
+    private void OnMinimize(object sender, RoutedEventArgs e) => SystemCommands.MinimizeWindow(this);
+
+    private void OnToggleMaximize(object sender, RoutedEventArgs e)
+    {
+        if (WindowState == WindowState.Maximized)
+        {
+            SystemCommands.RestoreWindow(this);
+        }
+        else
+        {
+            SystemCommands.MaximizeWindow(this);
+        }
+    }
+
+    private void OnCloseWindow(object sender, RoutedEventArgs e) => Close();
+
     /// <summary>Đang viết bài hoặc còn phần chưa lưu: hoãn việc đóng để hỏi, và chờ bài dở về trạng thái chờ.</summary>
     protected override async void OnClosing(CancelEventArgs e)
     {

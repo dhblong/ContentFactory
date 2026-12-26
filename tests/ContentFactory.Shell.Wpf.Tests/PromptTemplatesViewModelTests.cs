@@ -54,6 +54,7 @@ public sealed class PromptTemplatesViewModelTests
 
         _vm.SelectedArticle = _vm.PreviewArticles[1];
         Select("Nhiệm vụ");
+        await _vm.Preview;
         _vm.Text = "Bản nháp {{topic}}";
         await _vm.Preview;
 
