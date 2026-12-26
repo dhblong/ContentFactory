@@ -22,6 +22,9 @@ public partial class ErrorToast : UserControl
         set => SetValue(MessageProperty, value);
     }
 
+    // SetCurrentValue giữ nguyên binding, nên lỗi sau vẫn hiện.
+    private void OnClose(object sender, RoutedEventArgs e) => SetCurrentValue(MessageProperty, null);
+
     private void OnToastUpdated(object? sender, DataTransferEventArgs e)
     {
         if (Message is not null)

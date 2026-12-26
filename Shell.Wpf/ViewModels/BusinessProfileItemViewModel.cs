@@ -361,6 +361,10 @@ public sealed partial class BusinessProfileItemViewModel : ObservableObject
                 {
                     errors.Add(lot.Total > 1 ? $"Phần {lot.Number}/{lot.Total} bị lỗi: {lot.Error}" : lot.Error);
                     Notice = errors[0];
+                    if (errors.Count == 1)
+                    {
+                        _dialogs.ShowError(errors[0]);
+                    }
                 }
 
                 if (lot.Number < lot.Total)
@@ -460,6 +464,7 @@ public sealed partial class BusinessProfileItemViewModel : ObservableObject
         catch (Exception ex)
         {
             Notice = $"Không thực hiện được: {ex.Message}";
+            _dialogs.ShowError(Notice);
         }
         finally
         {

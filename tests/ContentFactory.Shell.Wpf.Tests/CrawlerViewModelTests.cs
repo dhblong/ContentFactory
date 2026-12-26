@@ -411,7 +411,7 @@ public sealed class CrawlerNavigationTests
             new CampaignListViewModel(_service, editor, _dialogs, EditorVm.NoWriting()),
             crawler,
             new KeywordsViewModel(new FakeKeywordService(), _dialogs),
-            new WritingStylesViewModel(new FakeWritingStyleService(), new FakeDialogService(), EditorVm.NoReview()), EditorVm.Facts(),
+            new WritingStylesViewModel(new FakeWritingStyleService(), new FakeDialogService(), EditorVm.NoReview()), EditorVm.Facts(), EditorVm.Templates(),
             new DatabaseStartup(new ScriptedMigrator(Result.Success()), new FakeSettingsService()),
             () => new SettingsViewModel(new DatabaseSettingsViewModel(new FakeSettingsService()), new AiSettingsViewModel(new FakeAiSettingsService(), new FakeDialogService())));
     }

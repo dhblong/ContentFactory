@@ -174,7 +174,7 @@
 
                     <StackPanel Visibility="{Binding Grouping.IsStart, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Style="{StaticResource HintText}" Margin="0,2,0,8" TextWrapping="Wrap"
-                                   Text="Bước 1/3: AI đề xuất nhóm theo chủ đề, ưu tiên nhóm đã có. Bạn chốt nhóm rồi AI mới xếp từ. Chưa lưu gì cho tới khi bạn bấm Lưu." />
+                                   Text="Bước 1/3: AI đề xuất nhóm theo chủ đề, ưu tiên nhóm đã có. Bạn chốt nhóm rồi AI mới xếp từ. Bước này chưa lưu gì." />
                         <ComboBox Width="240" HorizontalAlignment="Left" Margin="0,0,0,8" ItemsSource="{Binding AiModels}"
                                   SelectedItem="{Binding SelectedAiModel}" DisplayMemberPath="Label" AutomationProperties.Name="Chọn AI để gom nhóm"
                                   Visibility="{Binding ShowAiSelector, Converter={StaticResource BoolToVisibility}}" />
@@ -196,7 +196,7 @@
 
                     <StackPanel Visibility="{Binding Grouping.IsEditing, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Style="{StaticResource HintText}" Margin="0,2,0,8" TextWrapping="Wrap"
-                                   Text="Bước 2/3: sửa tên, bỏ hoặc thêm nhóm. Bỏ nhóm ở đây không xóa nhóm trong kho." />
+                                   Text="Bước 2/3: sửa tên, bỏ hoặc thêm nhóm. Bỏ nhóm ở đây không xóa nhóm trong kho. Khi xếp từ, lô nào xong app lưu luôn lô đó." />
                         <ScrollViewer MaxHeight="190" VerticalScrollBarVisibility="Auto">
                             <ItemsControl ItemsSource="{Binding Grouping.Drafts}" IsEnabled="{Binding Grouping.IsIdle}">
                                 <ItemsControl.ItemTemplate>
@@ -231,29 +231,27 @@
 
                     <StackPanel Visibility="{Binding Grouping.IsReviewing, Converter={StaticResource BoolToVisibility}}">
                         <TextBlock Style="{StaticResource HintText}" Margin="0,2,0,8" TextWrapping="Wrap"
-                                   Text="Bước 3/3: xem lại rồi lưu. Bỏ tick nhóm không muốn lưu; nhóm cũ của từ khóa không bị gỡ." />
+                                   Text="Bước 3/3: các nhóm dưới đây đã lưu; nhóm cũ của từ khóa không bị gỡ. Từ nào xếp sai thì lọc theo nhóm đó, chọn từ rồi bấm &quot;Bỏ khỏi nhóm đang lọc&quot;." />
                         <ScrollViewer MaxHeight="230" VerticalScrollBarVisibility="Auto">
                             <ItemsControl ItemsSource="{Binding Grouping.Results}" IsEnabled="{Binding Grouping.IsIdle}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type vm:GroupResultViewModel}">
-                                        <DockPanel Margin="0,0,8,8">
-                                            <CheckBox DockPanel.Dock="Left" VerticalAlignment="Top" Margin="0,0,8,0" MinWidth="0"
-                                                      IsChecked="{Binding IsChecked}" AutomationProperties.Name="{Binding Name}" />
-                                            <StackPanel>
-                                                <TextBlock TextWrapping="Wrap">
-                                                    <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding SummaryText, Mode=OneWay}" />
-                                                </TextBlock>
-                                                <TextBlock Style="{StaticResource HintText}" Margin="0,2,0,0" TextWrapping="Wrap" Text="{Binding WordsText}" />
-                                            </StackPanel>
-                                        </DockPanel>
+                                        <StackPanel Margin="0,0,8,8" AutomationProperties.Name="{Binding Name}">
+                                            <TextBlock TextWrapping="Wrap">
+                                                <Run Text="{Binding Name, Mode=OneWay}" FontWeight="SemiBold" /><Run Text=" · " /><Run Text="{Binding SummaryText, Mode=OneWay}" />
+                                            </TextBlock>
+                                            <TextBlock Style="{StaticResource HintText}" Margin="0,2,0,0" TextWrapping="Wrap" Text="{Binding WordsText}" />
+                                        </StackPanel>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </ScrollViewer>
                         <TextBlock Style="{StaticResource HintText}" Margin="0,0,0,8" Text="{Binding Grouping.UnassignedText}" />
                         <WrapPanel>
-                            <Button Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Content="{Binding Grouping.SaveText}" Command="{Binding Grouping.SaveCommand}" />
-                            <Button Style="{StaticResource ToolbarButton}" Margin="0" Content="Sửa nhóm" Command="{Binding Grouping.BackCommand}" />
+                            <Button Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Content="{Binding Grouping.SaveText}" Command="{Binding Grouping.SaveCommand}"
+                                    Visibility="{Binding Grouping.HasUnsaved, Converter={StaticResource BoolToVisibility}}" />
+                            <Button Style="{StaticResource PrimaryButton}" Margin="0,0,8,0" Content="Xong" Command="{Binding Grouping.FinishCommand}" />
+                            <Button Style="{StaticResource ToolbarButton}" Margin="0" Content="Quay lại" Command="{Binding Grouping.BackCommand}" />
                         </WrapPanel>
                     </StackPanel>
 

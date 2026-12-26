@@ -6,6 +6,7 @@ public enum AppPage
     Keywords,
     WritingStyles,
     BusinessFacts,
+    PromptTemplates,
     Crawler,
     Settings,
 }

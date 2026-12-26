@@ -219,6 +219,8 @@
                                     Visibility="{Binding Selected.IsWorking, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
                             <TextBlock Style="{StaticResource HintText}" Margin="0" VerticalAlignment="Center" Text="{Binding Selected.ProgressText}" />
                         </WrapPanel>
+                        <ProgressBar DockPanel.Dock="Top" IsIndeterminate="True" Height="4" Margin="0,0,0,8"
+                                     Visibility="{Binding Selected.IsWorking, Converter={StaticResource BoolToVisibility}, FallbackValue=Collapsed}" />
                         <TextBlock DockPanel.Dock="Top" Margin="0,0,0,8" TextWrapping="Wrap" FontWeight="Medium" Text="{Binding Selected.Notice}"
                                    Visibility="{Binding Selected.Notice, Converter={StaticResource NullToCollapsed}}" />
                         <Grid>

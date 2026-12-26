@@ -154,6 +154,7 @@ public sealed class ArticlePlanViewModelTests
         _planner.Runs.Enqueue([new(1, 2, [New(0, "Một", 0)], null), new(2, 2, [], "hết hạn mức")]);
         await Plan.PlanCommand.ExecuteAsync(null);
         Assert.Equal("Lô 2/2 bị lỗi: hết hạn mức", Plan.ErrorText);
+        Assert.Equal([Plan.ErrorText!], _dialogs.Errors);
         Assert.Equal(3, Plan.Drafts[^1].Words.Count);
 
         _planner.Runs.Enqueue([Lot(new PlannedArticle(0, false, "Một", CampaignArticleIntent.Learn, "", [0]), New(1, "Hai", 1, 2))]);

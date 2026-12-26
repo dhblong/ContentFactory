@@ -3,6 +3,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using ContentFactory.Ai;
 using ContentFactory.Keywords.Application;
+using ContentFactory.Shell.Wpf.Services;
 
 namespace ContentFactory.Shell.Wpf.ViewModels;
 
@@ -21,12 +22,18 @@ public sealed record GroupingHost(
     Func<AiModelChoice?> Model,
     Func<string?, Task> ReloadAsync);
 
-/// <summary>"Gom nhóm bằng AI": AI đề xuất nhóm → người dùng chốt → AI xếp từ → xem trước rồi lưu. Trước khi bấm Lưu không ghi gì.</summary>
-public sealed partial class KeywordGroupingViewModel(IKeywordService service, GroupingHost host) : ObservableObject
+/// <summary>"Gom nhóm bằng AI": AI đề xuất nhóm → người dùng chốt → AI xếp từ, lô nào xong thì lưu luôn lô đó → xem kết quả.</summary>
+public sealed partial class KeywordGroupingViewModel(IKeywordService service, IDialogService dialogs, GroupingHost host) : ObservableObject
 {
     private IReadOnlyList<KeywordRowViewModel> _rows = [];
     private CancellationTokenSource? _cancel;
     private int _scope;
+
+    /// <summary>Từ đã lưu theo nhóm, tính từ lần đề xuất gần nhất.</summary>
+    private readonly List<SavedGroup> _saved = [];
+
+    /// <summary>AI đã xếp nhưng kho chưa ghi được; lưu lại mà không phải gọi AI lần nữa.</summary>
+    private readonly List<PendingGroup> _unsaved = [];
 
     [ObservableProperty]
     public partial bool IsOpen { get; set; }
@@ -50,7 +57,7 @@ public sealed partial class KeywordGroupingViewModel(IKeywordService service, Gr
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsIdle))]
-    [NotifyCanExecuteChangedFor(nameof(ProposeCommand), nameof(AssignCommand), nameof(SaveCommand), nameof(BackCommand), nameof(AddDraftCommand), nameof(RemoveDraftCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ProposeCommand), nameof(AssignCommand), nameof(SaveCommand), nameof(FinishCommand), nameof(BackCommand), nameof(AddDraftCommand), nameof(RemoveDraftCommand))]
     public partial bool IsBusy { get; private set; }
 
     public bool IsIdle => !IsBusy;
@@ -60,6 +67,15 @@ public sealed partial class KeywordGroupingViewModel(IKeywordService service, Gr
 
     [ObservableProperty]
     public partial string? ErrorText { get; private set; }
+
+    /// <summary>Lỗi nào hiện trong panel cũng báo bằng toast, để không bị bỏ sót khi đang cuộn hoặc ở trang khác.</summary>
+    partial void OnErrorTextChanged(string? value)
+    {
+        if (value is not null)
+        {
+            dialogs.ShowError(value);
+        }
+    }
 
     public ObservableCollection<GroupDraftViewModel> Drafts { get; } = [];
 
@@ -73,6 +89,10 @@ public sealed partial class KeywordGroupingViewModel(IKeywordService service, Gr
 
     [ObservableProperty]
     public partial string SaveText { get; private set; } = string.Empty;
+
+    [ObservableProperty]
+    [NotifyCanExecuteChangedFor(nameof(SaveCommand))]
+    public partial bool HasUnsaved { get; private set; }
 
     partial void OnSkipGroupedChanged(bool value) => UpdateScope();
 
@@ -104,6 +124,8 @@ public sealed partial class KeywordGroupingViewModel(IKeywordService service, Gr
         }
 
         _rows = RowsToSend(host.VisibleRows());
+        _saved.Clear();
+        _unsaved.Clear();
         var existing = host.GroupNames();
         Drafts.Clear();
         foreach (var name in existing)
@@ -162,7 +184,7 @@ public sealed partial class KeywordGroupingViewModel(IKeywordService service, Gr
         }
     }
 
-    private bool CanAssign() => !IsBusy && host.Model() is not null;
+    private bool CanAssign() => !IsBusy && _rows.Count > 0 && host.Model() is not null;
 
     [RelayCommand(CanExecute = nameof(CanAssign))]
     private async Task AssignAsync()
@@ -191,25 +213,32 @@ public sealed partial class KeywordGroupingViewModel(IKeywordService service, Gr
             return;
         }
 
-        var members = groups.Select(_ => new List<KeywordRowViewModel>()).ToList();
-        var completed = await RunAsync($"Đang xếp từ vào nhóm… lô 1/{Lots(_rows.Count, KeywordService.AiFilterLotSize)}", async ct =>
+        var rows = _rows;
+        _unsaved.Clear();
+        var before = SavedWords;
+        string? failure = null;
+        var completed = await RunAsync($"Đang xếp từ vào nhóm… lô 1/{Lots(rows.Count, KeywordService.AiFilterLotSize)}", async ct =>
         {
-            await foreach (var lot in service.AssignGroupsWithAiAsync([.. _rows.Select(r => r.Text)], [.. groups.Select(g => g.Name)], model, ct))
+            await foreach (var lot in service.AssignGroupsWithAiAsync([.. rows.Select(r => r.Text)], [.. groups.Select(g => g.Name)], model, ct))
             {
-                for (var i = 0; i < lot.GroupIndexes.Count; i++)
+                _unsaved.AddRange(lot.GroupIndexes
+                    .Select((index, i) => (Index: index, Row: rows[lot.Start + i]))
+                    .Where(x => x.Index is not null)
+                    .GroupBy(x => x.Index!.Value, x => x.Row)
+                    .Select(g => new PendingGroup(groups[g.Key].Name, groups[g.Key].IsExisting, [.. g])));
+                if (await SavePendingAsync() is { } error)
                 {
-                    if (lot.GroupIndexes[i] is { } index)
-                    {
-                        members[index].Add(_rows[lot.Start + i]);
-                    }
+                    // Kho không ghi được thì gửi tiếp chỉ tốn tiền AI.
+                    failure = $"Không lưu được lô {lot.Number}/{lot.Total} nên đã dừng: {error}. Bấm Lưu lại khi kho hoạt động trở lại.";
+                    break;
                 }
 
-                ReportLot("Đang xếp từ vào nhóm…", lot.Number, lot.Total, lot.Error);
+                ReportLot("Đang xếp từ vào nhóm…", lot.Number, lot.Total, lot.Error, SavedWords - before);
             }
         });
 
-        var assigned = members.Sum(m => m.Count);
-        if (assigned == 0)
+        var savedNow = SavedWords - before;
+        if (savedNow == 0 && _unsaved.Count == 0)
         {
             if (completed)
             {
@@ -219,92 +248,137 @@ public sealed partial class KeywordGroupingViewModel(IKeywordService service, Gr
             return;
         }
 
-        ClearResults();
-        foreach (var result in groups
-            .Select((g, i) => new GroupResultViewModel(g.Name, g.IsExisting, members[i]))
-            .Where(r => r.Rows.Count > 0)
+        await ShowSavedAsync(savedNow);
+        Step = GroupingStep.Review;
+        if (failure is not null)
+        {
+            ErrorText = failure;
+        }
+    }
+
+    private int SavedWords => _saved.Sum(g => g.Rows.Count);
+
+    /// <summary>Ghi các nhóm đang chờ vào kho; trả về lỗi và giữ lại phần chưa ghi được.</summary>
+    private async Task<string?> SavePendingAsync()
+    {
+        while (_unsaved.Count > 0)
+        {
+            var group = _unsaved[0];
+
+            // Từ có thể đã bị xóa trong lúc chờ AI.
+            var alive = host.ExistingIds();
+            List<KeywordRowViewModel> rows = [.. group.Rows.Where(r => alive.Contains(r.Id))];
+            if (rows.Count > 0)
+            {
+                try
+                {
+                    // Không hủy giữa chừng: lô đã trả tiền AI thì phải được lưu.
+                    await service.AssignAsync([.. rows.Select(r => r.Id)], group.Name, CancellationToken.None);
+                }
+                catch (Exception ex)
+                {
+                    return ex.Message;
+                }
+
+                var key = KeywordInput.Key(group.Name);
+                var saved = _saved.Find(g => KeywordInput.Key(g.Name) == key);
+                if (saved is null)
+                {
+                    _saved.Add(saved = new SavedGroup(group.Name, group.IsExisting, []));
+                }
+
+                saved.Rows.AddRange(rows);
+            }
+
+            var done = group.Rows.ToHashSet();
+            _rows = [.. _rows.Where(r => !done.Contains(r))];
+            _unsaved.RemoveAt(0);
+        }
+
+        return null;
+    }
+
+    /// <summary>Dựng lại bước kết quả và tải lại trang để thấy nhóm mới.</summary>
+    private async Task ShowSavedAsync(int savedNow)
+    {
+        Results.Clear();
+        foreach (var result in _saved
+            .Select(g => new GroupResultViewModel(g.Name, g.IsExisting, [.. g.Rows]))
             .OrderByDescending(r => r.Volume)
             .ThenByDescending(r => r.Rows.Count))
         {
-            result.PropertyChanged += OnResultChanged;
             Results.Add(result);
         }
 
-        var left = _rows.Count - assigned;
-        UnassignedText = left == 0
-            ? "Mọi từ đều đã có nhóm."
-            : string.Create(KeywordRowViewModel.Vietnamese, $"{left:N0} từ chưa xếp được, sẽ để nguyên chưa có nhóm.");
-        UpdateSaveText();
-        Step = GroupingStep.Review;
+        // Nhóm vừa lưu nay đã có trong kho, đổi tên ở bước chốt sẽ tạo ra nhóm khác.
+        var savedKeys = _saved.Select(g => KeywordInput.Key(g.Name)).ToHashSet(StringComparer.Ordinal);
+        for (var i = 0; i < Drafts.Count; i++)
+        {
+            if (!Drafts[i].IsExisting && savedKeys.Contains(KeywordInput.Key(Drafts[i].Name)))
+            {
+                Drafts[i] = new GroupDraftViewModel(KeywordInput.Clean(Drafts[i].Name), isExisting: true);
+            }
+        }
+
+        var vi = KeywordRowViewModel.Vietnamese;
+        var waiting = _unsaved.Sum(g => g.Rows.Count);
+        var left = _rows.Count - waiting;
+        UnassignedText = left > 0 ? string.Create(vi, $"{left:N0} từ chưa xếp được, vẫn chưa có nhóm.")
+            : waiting > 0 ? string.Empty
+            : "Mọi từ đều đã có nhóm.";
+        SaveText = string.Create(vi, $"Lưu lại {waiting:N0} từ");
+        HasUnsaved = waiting > 0;
+        AssignCommand.NotifyCanExecuteChanged();
+        if (savedNow > 0)
+        {
+            await host.ReloadAsync(string.Create(vi, $"Đã xếp và lưu {SavedWords:N0} từ khóa vào {_saved.Count:N0} nhóm."));
+        }
     }
 
     private bool CanGoBack() => !IsBusy;
 
-    /// <summary>Xem trước → sửa nhóm → bắt đầu lại.</summary>
+    /// <summary>Kết quả → sửa nhóm để xếp tiếp phần còn lại → bắt đầu lại.</summary>
     [RelayCommand(CanExecute = nameof(CanGoBack))]
     private void Back()
     {
         ErrorText = null;
-        Step = Step == GroupingStep.Review ? GroupingStep.Edit : GroupingStep.Start;
+        Step = Step == GroupingStep.Review && _rows.Count > 0 ? GroupingStep.Edit : GroupingStep.Start;
     }
 
-    private bool CanSave() => !IsBusy && Results.Any(r => r.IsChecked);
+    private bool CanSave() => !IsBusy && HasUnsaved;
 
+    /// <summary>Lưu lại phần AI đã xếp mà lần trước kho không ghi được.</summary>
     [RelayCommand(CanExecute = nameof(CanSave))]
     private async Task SaveAsync()
     {
-        var chosen = Results.Where(r => r.IsChecked).ToList();
-        var savedGroups = 0;
-        var savedWords = 0;
-        string? failure = null;
-        await RunAsync("Đang lưu nhóm…", async _ =>
+        var before = SavedWords;
+        string? error = null;
+        await RunAsync("Đang lưu nhóm…", async _ => error = await SavePendingAsync());
+        await ShowSavedAsync(SavedWords - before);
+        if (error is not null)
         {
-            foreach (var result in chosen)
-            {
-                // Từ có thể đã bị xóa trong lúc xem trước.
-                var alive = host.ExistingIds();
-                List<long> ids = [.. result.Rows.Select(r => r.Id).Where(alive.Contains)];
-                if (ids.Count > 0)
-                {
-                    try
-                    {
-                        await service.AssignAsync(ids, result.Name, CancellationToken.None);
-                    }
-                    catch (Exception ex)
-                    {
-                        failure = $"Mới lưu được {savedGroups}/{chosen.Count} nhóm: {ex.Message}. Bấm Lưu để lưu tiếp phần còn lại.";
-                        break;
-                    }
-
-                    savedGroups++;
-                    savedWords += ids.Count;
-                }
-
-                result.PropertyChanged -= OnResultChanged;
-                Results.Remove(result);
-            }
-        });
-
-        UpdateSaveText();
-        if (failure is not null)
-        {
-            await host.ReloadAsync(null);
-            ErrorText = failure;
-            return;
+            ErrorText = $"Vẫn chưa lưu được: {error}";
         }
+    }
 
-        ClearResults();
+    [RelayCommand(CanExecute = nameof(CanGoBack))]
+    private void Finish()
+    {
+        ErrorText = null;
+        Results.Clear();
         Drafts.Clear();
+        _saved.Clear();
+        _unsaved.Clear();
         _rows = [];
+        HasUnsaved = false;
         Step = GroupingStep.Start;
         IsOpen = false;
-        await host.ReloadAsync(string.Create(KeywordRowViewModel.Vietnamese, $"Đã xếp {savedWords:N0} từ khóa vào {savedGroups:N0} nhóm."));
     }
 
     [RelayCommand]
     private void Cancel() => _cancel?.Cancel();
 
-    /// <summary>Chạy một bước; trả về false khi bị hủy hoặc hỏng giữa chừng (kết quả các lô đã xong vẫn dùng được).</summary>
+    /// <summary>Chạy một bước; trả về false khi bị hủy hoặc hỏng giữa chừng (các lô đã xong vẫn được giữ).</summary>
     private async Task<bool> RunAsync(string progress, Func<CancellationToken, Task> action)
     {
         using var cancel = new CancellationTokenSource();
@@ -334,7 +408,7 @@ public sealed partial class KeywordGroupingViewModel(IKeywordService service, Gr
         }
     }
 
-    private void ReportLot(string action, int number, int total, string? error)
+    private void ReportLot(string action, int number, int total, string? error, int saved = 0)
     {
         if (error is not null)
         {
@@ -344,30 +418,16 @@ public sealed partial class KeywordGroupingViewModel(IKeywordService service, Gr
 
         if (number < total)
         {
-            ProgressText = $"{action} lô {number + 1}/{total}";
+            ProgressText = $"{action} lô {number + 1}/{total}"
+                + (saved > 0 ? string.Create(KeywordRowViewModel.Vietnamese, $" · đã lưu {saved:N0} từ") : string.Empty);
         }
-    }
-
-    private void ClearResults()
-    {
-        foreach (var result in Results)
-        {
-            result.PropertyChanged -= OnResultChanged;
-        }
-
-        Results.Clear();
-    }
-
-    private void OnResultChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e) => UpdateSaveText();
-
-    private void UpdateSaveText()
-    {
-        var chosen = Results.Where(r => r.IsChecked).ToList();
-        SaveText = string.Create(KeywordRowViewModel.Vietnamese, $"Lưu {chosen.Count:N0} nhóm · {chosen.Sum(r => r.Rows.Count):N0} từ");
-        SaveCommand.NotifyCanExecuteChanged();
     }
 
     private static int Lots(int count, int size) => (count + size - 1) / size;
+
+    private sealed record SavedGroup(string Name, bool IsExisting, List<KeywordRowViewModel> Rows);
+
+    private sealed record PendingGroup(string Name, bool IsExisting, IReadOnlyList<KeywordRowViewModel> Rows);
 }
 
 /// <summary>Một nhóm trong bước chốt; nhóm đã có trong kho không đổi tên được ở đây (đổi ở "Quản lý nhóm").</summary>
@@ -379,8 +439,8 @@ public sealed partial class GroupDraftViewModel(string name, bool isExisting) : 
     public partial string Name { get; set; } = name;
 }
 
-/// <summary>Một nhóm trong bước xem trước.</summary>
-public sealed partial class GroupResultViewModel(string name, bool isExisting, IReadOnlyList<KeywordRowViewModel> rows) : ObservableObject
+/// <summary>Một nhóm đã lưu trong bước kết quả.</summary>
+public sealed class GroupResultViewModel(string name, bool isExisting, IReadOnlyList<KeywordRowViewModel> rows)
 {
     private const int MaxWordsShown = 200;
 
@@ -395,7 +455,4 @@ public sealed partial class GroupResultViewModel(string name, bool isExisting, I
 
     public string WordsText { get; } = string.Join(", ", rows.Take(MaxWordsShown).Select(r => r.Text))
         + (rows.Count > MaxWordsShown ? string.Create(KeywordRowViewModel.Vietnamese, $"… và {rows.Count - MaxWordsShown:N0} từ nữa") : string.Empty);
-
-    [ObservableProperty]
-    public partial bool IsChecked { get; set; } = true;
 }

@@ -32,62 +32,52 @@ internal sealed class DapperPromptLibrary(IDbConnectionFactory connections) : IP
             row.Version);
     }
 
-    public async Task<IReadOnlyList<PromptBlock>> GetBlocksAsync(PromptContentType contentType, CancellationToken ct)
+    public async Task<IReadOnlyList<PromptBlock>> ListBlocksAsync(CancellationToken ct)
     {
         await using var connection = await connections.OpenConnectionAsync(ct);
-        var rows = await connection.QueryAsync<BlockRow>(
-            new CommandDefinition(
-                "SELECT id AS Id, slot AS Slot, content AS Content, content_types_json AS ContentTypesJson, version AS Version FROM prompt_blocks",
-                cancellationToken: ct));
-
-        var blocks = new List<PromptBlock>();
-        foreach (var row in rows)
-        {
-            var types = JsonSerializer.Deserialize<List<string>>(row.ContentTypesJson)?
-                .Select(v => Enum.Parse<PromptContentType>(v)).ToArray() ?? [];
-            if (types.Contains(contentType))
-            {
-                blocks.Add(PromptBlock.Rehydrate(
-                    row.Id,
-                    Enum.Parse<PromptSlot>(row.Slot),
-                    row.Content,
-                    types,
-                    row.Version));
-            }
-        }
-
-        return blocks;
+        var rows = await connection.QueryAsync<BlockRow>(new CommandDefinition(
+            "SELECT id AS Id, slot AS Slot, content AS Content, custom_content AS CustomContent, content_types_json AS ContentTypesJson FROM prompt_blocks ORDER BY id",
+            cancellationToken: ct));
+        return
+        [
+            .. rows.Select(r => new PromptBlock(
+                r.Id, Enum.Parse<PromptSlot>(r.Slot), r.Content.ReplaceLineEndings("\n"), Types(r.ContentTypesJson), r.CustomContent?.ReplaceLineEndings("\n"))),
+        ];
     }
 
-    public async Task<IReadOnlyList<VariationAxis>> GetAxesAsync(PromptContentType contentType, CancellationToken ct)
+    public async Task<IReadOnlyList<VariationAxis>> ListAxesAsync(CancellationToken ct)
     {
         await using var connection = await connections.OpenConnectionAsync(ct);
-        var rows = await connection.QueryAsync<AxisRow>(
-            new CommandDefinition(
-                "SELECT id AS Id, name AS Name, applies_to_json AS AppliesToJson, values_json AS ValuesJson FROM variation_axes",
-                cancellationToken: ct));
-
-        var axes = new List<VariationAxis>();
-        foreach (var row in rows)
-        {
-            var types = JsonSerializer.Deserialize<List<string>>(row.AppliesToJson)?
-                .Select(v => Enum.Parse<PromptContentType>(v)).ToArray() ?? [];
-            if (!types.Contains(contentType))
-            {
-                continue;
-            }
-
-            var values = JsonSerializer.Deserialize<List<VariationValueJson>>(row.ValuesJson)?
-                .Select(v => new VariationValue(v.Text, v.Weight)).ToArray() ?? [];
-            axes.Add(new VariationAxis(row.Id, row.Name, values));
-        }
-
-        return axes;
+        var rows = await connection.QueryAsync<AxisRow>(new CommandDefinition(
+            "SELECT id AS Id, name AS Name, applies_to_json AS AppliesToJson, values_json AS ValuesJson, custom_values_json AS CustomValuesJson FROM variation_axes ORDER BY id",
+            cancellationToken: ct));
+        return
+        [
+            .. rows.Select(r => new VariationAxis(
+                r.Id, r.Name, Strings(r.ValuesJson), Types(r.AppliesToJson), r.CustomValuesJson is null ? null : Strings(r.CustomValuesJson))),
+        ];
     }
+
+    public Task SaveBlockAsync(Guid id, string? content, CancellationToken ct) =>
+        ExecuteAsync("UPDATE prompt_blocks SET custom_content = @value, updated_at = UTC_TIMESTAMP(6) WHERE id = @id", id, content, ct);
+
+    public Task SaveAxisAsync(Guid id, IReadOnlyList<string>? values, CancellationToken ct) =>
+        ExecuteAsync(
+            "UPDATE variation_axes SET custom_values_json = @value, updated_at = UTC_TIMESTAMP(6) WHERE id = @id",
+            id, values is null ? null : JsonSerializer.Serialize(values), ct);
+
+    private async Task ExecuteAsync(string sql, Guid id, string? value, CancellationToken ct)
+    {
+        await using var connection = await connections.OpenConnectionAsync(ct);
+        await connection.ExecuteAsync(new CommandDefinition(sql, new { id, value }, cancellationToken: ct));
+    }
+
+    private static List<string> Strings(string json) => JsonSerializer.Deserialize<List<string>>(json) ?? [];
+
+    private static HashSet<PromptContentType> Types(string json) => [.. Strings(json).Select(Enum.Parse<PromptContentType>)];
 
     private sealed record RecipeRow(Guid Id, string ContentType, string SlotsJson, int Version);
     private sealed record RecipeSlotJson(string Slot, bool Required, List<string> BlockIds);
-    private sealed record BlockRow(Guid Id, string Slot, string Content, string ContentTypesJson, int Version);
-    private sealed record AxisRow(Guid Id, string Name, string AppliesToJson, string ValuesJson);
-    private sealed record VariationValueJson(string Text, int Weight);
+    private sealed record BlockRow(Guid Id, string Slot, string Content, string? CustomContent, string ContentTypesJson);
+    private sealed record AxisRow(Guid Id, string Name, string AppliesToJson, string ValuesJson, string? CustomValuesJson);
 }

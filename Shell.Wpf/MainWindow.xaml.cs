@@ -15,19 +15,21 @@ public partial class MainWindow : Window
     private readonly IDialogService? _dialogs;
     private bool _closeAllowed;
 
-    public MainWindow(MainViewModel viewModel, WpfToastService? toastService, IDialogService? dialogs = null)
+    public MainWindow(MainViewModel viewModel, WpfToastService? toastService, IDialogService? dialogs = null, AiActivityIndicator? activity = null)
     {
         _dialogs = dialogs;
         InitializeComponent();
         DataContext = viewModel;
         GlobalToast.DataContext = toastService;
+        AiActivity.DataContext = activity;
     }
 
-    /// <summary>Đang viết bài: hoãn việc đóng tới khi bài dở đã về trạng thái chờ.</summary>
+    /// <summary>Đang viết bài hoặc còn phần chưa lưu: hoãn việc đóng để hỏi, và chờ bài dở về trạng thái chờ.</summary>
     protected override async void OnClosing(CancelEventArgs e)
     {
         base.OnClosing(e);
-        if (_closeAllowed || _dialogs is null || DataContext is not MainViewModel main || main.Campaigns.Editor.Written is { IsRunning: false, HasUnsavedEdit: false })
+        if (_closeAllowed || _dialogs is null || DataContext is not MainViewModel main
+            || (main.Campaigns.Editor.Written is { IsRunning: false, HasUnsavedEdit: false } && !main.PromptTemplates.IsDirty))
         {
             return;
         }

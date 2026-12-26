@@ -14,7 +14,7 @@ public sealed class SeededPromptTests
 
     [Fact]
     public void Scripts_are_shipped_with_the_module() =>
-        Assert.Equal(3, typeof(ContentFactory.PromptEngine.Infrastructure.DependencyInjection).Assembly.GetManifestResourceNames().Count(n => n.EndsWith(".sql", StringComparison.Ordinal)));
+        Assert.Equal(4, typeof(ContentFactory.PromptEngine.Infrastructure.DependencyInjection).Assembly.GetManifestResourceNames().Count(n => n.EndsWith(".sql", StringComparison.Ordinal)));
 
     [Fact]
     public async Task Seeded_library_builds_complete_prompts()
@@ -65,5 +65,56 @@ public sealed class SeededPromptTests
         Assert.Equal([(0, 0), (0, 1), (0, 2), (1, 0), (1, 1), (1, 2)], variants.Select(v => (v.Article, v.Variant)));
         Assert.Equal(6, variants.Select(v => v.FullText).Distinct().Count());
         Assert.Contains("- Góc tiếp cận: ", variants[0].User);
+
+        // LSI chỉ hiện khi có; mỗi loại bài một phần Nhiệm vụ riêng.
+        Assert.DoesNotContain("Từ liên quan", full);
+        var withLsi = article with { Lsi = ["đèn led", "bóng đèn"] };
+        Assert.Contains("Từ liên quan nên nhắc tới khi hợp ý, không gượng ép:\n- đèn led\n- bóng đèn", Assert.Single((await builder.BuildAsync(settings, [withLsi], ct)).Value).User);
+        var longForm = Assert.Single((await builder.BuildAsync(settings with { Kind = ArticlePromptKind.LongForm }, [withLsi], ct)).Value).User;
+        Assert.Contains("trường hợp ngoại lệ", longForm);
+        Assert.Contains("- đèn led", longForm);
+        Assert.DoesNotContain("tiêu đề phụ", longForm);
+        var social = Assert.Single((await builder.BuildAsync(settings with { Kind = ArticlePromptKind.Social }, [withLsi with { Facts = "- Đèn: 450.000đ" }], ct)).Value).User;
+        Assert.Contains("Chỉ nói một ý chính", social);
+        Assert.Contains("450.000đ", social);
+        Assert.Contains("[CẦN KIỂM TRA:", social);
+        foreach (var unexpected in new[] { "tiêu đề phụ", "đèn led", "đèn đẹp", "Meta description", "dùng bảng" })
+        {
+            Assert.DoesNotContain(unexpected, social);
+        }
+
+        TestContext.Current.TestOutputHelper?.WriteLine(longForm + "\n=====\n" + social);
+
+        // Bản sửa được dùng ngay, còn nguyên khi mẫu mặc định được cập nhật, và quay về mặc định được.
+        var templates = services.GetRequiredService<IPromptTemplateService>();
+        var parts = await templates.ListAsync(ct);
+        Assert.Equal(13, parts.Count);
+        Assert.All(parts.Where(p => !p.IsLocked), p => Assert.Null(templates.Check(p, p.DefaultText)));
+        Assert.Equal([ArticlePromptKind.Seo, ArticlePromptKind.LongForm], parts.Single(p => p.Name == "Cấu trúc").Kinds);
+        var task = parts.Single(p => p.Name == "Nhiệm vụ" && p.Kinds.Contains(ArticlePromptKind.Seo));
+        var opening = parts.Single(p => p.Name == "Kiểu mở bài");
+        try
+        {
+            Assert.True((await templates.SaveAsync(task, "Viết ngắn về {{topic}} 🌙", ct)).IsSuccess);
+            Assert.True((await templates.SaveAsync(opening, "Mở \"một\"\nMở hai", ct)).IsSuccess);
+            await using (var connection = await services.GetRequiredService<IDbConnectionFactory>().OpenConnectionAsync(ct))
+            await using (var update = connection.CreateCommand())
+            {
+                update.CommandText = $"UPDATE prompt_blocks SET content = CONCAT(content, ' ') WHERE id = '{task.Id}'";
+                await update.ExecuteNonQueryAsync(ct);
+            }
+
+            var saved = await templates.ListAsync(ct);
+            Assert.Equal((true, "Viết ngắn về {{topic}} 🌙"), (saved.Single(p => p.Id == task.Id).IsCustom, saved.Single(p => p.Id == task.Id).Text));
+            Assert.Equal("Mở \"một\"\nMở hai", saved.Single(p => p.Id == opening.Id).Text);
+            Assert.StartsWith("Viết ngắn về Cách chọn đèn {{goal}} 🌙", Assert.Single((await builder.BuildAsync(settings, [article], ct)).Value).User);
+        }
+        finally
+        {
+            await templates.SaveAsync(task, task.DefaultText, ct);
+            await templates.SaveAsync(opening, opening.DefaultText, ct);
+        }
+
+        Assert.All(await templates.ListAsync(ct), p => Assert.False(p.IsCustom));
     }
 }

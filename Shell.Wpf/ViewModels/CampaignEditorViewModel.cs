@@ -82,6 +82,7 @@ public sealed partial class CampaignEditorViewModel : ObservableObject
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
 
     private bool _applying;
+    private bool _templatesChanged;
 
     public event EventHandler<Guid>? Saved;
 
@@ -379,10 +380,20 @@ public sealed partial class CampaignEditorViewModel : ObservableObject
         CampaignId is { } id && await SaveUnsavedDetailsAsync()
         && await ApplyAndNotifyAsync(await service.SetTopicFactsAsync(id, Version, topicId, facts, CancellationToken.None));
 
-    /// <summary>Ghép lại tab Prompt khi trang khác vừa sửa văn phong hoặc hồ sơ.</summary>
+    /// <summary>Trang Mẫu prompt vừa lưu; tab "Bài đã viết" cũng phải ghép lại prompt.</summary>
+    public void NotifyTemplatesChanged() => _templatesChanged = true;
+
+    /// <summary>Ghép lại prompt của tab đang mở khi trang khác vừa sửa văn phong, hồ sơ hoặc mẫu prompt.</summary>
     public void RefreshOpenTab()
     {
-        if (SelectedTab == PromptsTab)
+        // Đang sửa dở một bài thì chưa tải lại, để không mất phần đang sửa.
+        var reloadWritten = _templatesChanged && SelectedTab == WrittenTab && !Written.HasUnsavedEdit;
+        if (reloadWritten)
+        {
+            _templatesChanged = false;
+        }
+
+        if (SelectedTab == PromptsTab || reloadWritten)
         {
             TabLoad = LoadTabAsync();
         }

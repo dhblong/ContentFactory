@@ -71,6 +71,15 @@ public sealed partial class ArticlePlanViewModel(
     [ObservableProperty]
     public partial string? ErrorText { get; private set; }
 
+    /// <summary>Lỗi nào hiện trong panel cũng báo bằng toast, để không bị bỏ sót khi đang cuộn hoặc ở trang khác.</summary>
+    partial void OnErrorTextChanged(string? value)
+    {
+        if (value is not null)
+        {
+            dialogs.ShowError(value);
+        }
+    }
+
     /// <summary>Các bài đề xuất; mục "Chưa xếp được" đứng cuối khi có từ.</summary>
     public ObservableCollection<ArticleDraftViewModel> Drafts { get; } = [];
 

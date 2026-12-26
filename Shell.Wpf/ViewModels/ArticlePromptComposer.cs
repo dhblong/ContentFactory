@@ -1,5 +1,8 @@
 using System.IO;
 using ContentFactory.BusinessFacts.Application;
+using ContentFactory.Campaigns.Application;
+using ContentFactory.Campaigns.Application.Contracts;
+using ContentFactory.Keywords.Application;
 using ContentFactory.PromptEngine.Application;
 using ContentFactory.WritingStyles.Application;
 
@@ -9,6 +12,9 @@ public sealed record ComposedPrompt(TopicItemViewModel Article, int Variant, int
 {
     /// <summary>Mục hồ sơ dùng cho bài; null khi chiến dịch không có hồ sơ.</summary>
     public ArticleFacts? Facts { get; init; }
+
+    /// <summary>Độ dài ghi trong prompt, cũng là số dùng để kiểm tra bài sau khi viết.</summary>
+    public int? WordCount { get; init; }
 
     private const int MaxFileTitleLength = 80;
 
@@ -36,9 +42,12 @@ public sealed record ComposedPrompts(IReadOnlyList<ComposedPrompt> Items, string
     public ProfileFacts? Profile { get; init; }
 }
 
-/// <summary>Ghép prompt của mọi bài từ thiết lập chiến dịch, kế hoạch bài, văn phong và hồ sơ thông tin. Không gọi AI.</summary>
-public sealed class ArticlePromptComposer(IArticlePromptBuilder builder, IWritingStyleService styles, IBusinessFactService facts)
+/// <summary>Ghép prompt của mọi bài từ thiết lập chiến dịch, kế hoạch bài, văn phong, hồ sơ thông tin và LSI. Không gọi AI.</summary>
+public sealed class ArticlePromptComposer(IArticlePromptBuilder builder, IWritingStyleService styles, IBusinessFactService facts, IKeywordService keywords)
 {
+    private const int MaxLsi = 15;
+    private const int SocialWords = 150;
+
     /// <summary>Các quy tắc văn phong ảnh hưởng tới tiêu đề gợi ý; trống khi chưa có.</summary>
     public async Task<string> TitleStyleAsync(Guid? styleId, CancellationToken ct)
     {
@@ -48,7 +57,8 @@ public sealed class ArticlePromptComposer(IArticlePromptBuilder builder, IWritin
             .Select(r => $"- {r.Key}: {r.Value.Trim().ReplaceLineEndings("; ")}"));
     }
 
-    public async Task<ComposedPrompts> ComposeAsync(PromptSource campaign)
+    /// <param name="draft">Bản mẫu prompt chưa lưu, để xem trước.</param>
+    public async Task<ComposedPrompts> ComposeAsync(PromptSource campaign, PromptDraft? draft = null)
     {
         ArgumentNullException.ThrowIfNull(campaign);
         try
@@ -82,12 +92,24 @@ public sealed class ArticlePromptComposer(IArticlePromptBuilder builder, IWritin
             var settings = new ArticlePromptSettings(
                 Enum.Parse<ArticlePromptKind>(details.ContentType.ToString()),
                 details.Language, details.Goal, details.Tone, guide is null ? [] : Rules(guide), details.VariantsPerTopic, campaign.CampaignId.ToString("N"));
-            List<ArticlePromptInput> articles = [.. campaign.Articles.Select((a, i) => Input(a) with { Facts = selected[i]?.Text })];
-            var result = await Task.Run(() => builder.BuildAsync(settings, articles, CancellationToken.None));
+            var lsi = details.ContentType != CampaignContentType.Social && campaign.Articles.Any(a => a.Plan?.MainKeyword is not null)
+                ? await keywords.LoadLsiLookupAsync(CancellationToken.None)
+                : LsiLookup.Empty;
+            List<ArticlePromptInput> articles =
+            [
+                .. campaign.Articles.Select((a, i) => Input(a) with { Facts = selected[i]?.Text, WordCount = Words(details.ContentType, a.Plan), Lsi = Lsi(lsi, a.Plan) }),
+            ];
+            var result = await Task.Run(() => builder.BuildAsync(settings, articles, CancellationToken.None, draft));
+            if (result.IsSuccess && result.Value.GroupBy(p => p.Article).Select(g => g.Select(p => p.FullText).Distinct().Count()).DefaultIfEmpty(details.VariantsPerTopic).Min() is var different
+                && different < details.VariantsPerTopic)
+            {
+                warning = Join(warning, $"Chiến dịch chọn {details.VariantsPerTopic} biến thể nhưng mẫu prompt chỉ cho ra {different} bản khác nhau. Hãy thêm giá trị ở phần Hướng biến thể của trang Mẫu prompt.");
+            }
+
             return result.IsFailure
                 ? new ComposedPrompts([], null, result.Error.Message)
                 : new ComposedPrompts(
-                    [.. result.Value.Select(p => new ComposedPrompt(campaign.Articles[p.Article], p.Variant, details.VariantsPerTopic, p.System, p.User, p.FullText) { Facts = selected[p.Article] })],
+                    [.. result.Value.Select(p => new ComposedPrompt(campaign.Articles[p.Article], p.Variant, details.VariantsPerTopic, p.System, p.User, p.FullText) { Facts = selected[p.Article], WordCount = articles[p.Article].WordCount })],
                     articles.Count == 0 ? null : warning,
                     null)
                 {
@@ -102,6 +124,21 @@ public sealed class ArticlePromptComposer(IArticlePromptBuilder builder, IWritin
     }
 
     private static string Join(string? first, string second) => first is null ? second : $"{first} {second}";
+
+    /// <summary>Bài nhập tay chưa có độ dài. Bài mạng xã hội có kế hoạch mà độ dài vẫn là mức của bài web thì cũng tính là chưa có.</summary>
+    private static int Words(CampaignContentType type, ArticlePlanDto? plan) => type switch
+    {
+        CampaignContentType.Social when plan is null || plan.WordCount == ArticleDefaults.WordCount(plan.Intent) => SocialWords,
+        CampaignContentType.Seo when plan is null => 1_200,
+        CampaignContentType.LongForm when plan is null => 2_000,
+        _ => plan!.WordCount,
+    };
+
+    private static List<string> Lsi(LsiLookup lookup, ArticlePlanDto? plan)
+    {
+        var known = (plan?.SecondaryKeywords ?? []).Append(plan?.MainKeyword ?? "").Select(KeywordInput.Key).ToHashSet(StringComparer.Ordinal);
+        return [.. lookup.For(plan?.MainKeyword).Where(word => known.Add(KeywordInput.Key(word))).Take(MaxLsi)];
+    }
 
     private static ArticleTopic Topic(TopicItemViewModel article) => new(
         article.Text, article.Plan?.MainKeyword, article.Plan?.SecondaryKeywords ?? [], article.Facts?.Pinned ?? [], article.Facts?.Excluded ?? []);

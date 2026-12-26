@@ -17,11 +17,15 @@ internal static class EditorVm
     public static CampaignEditorViewModel Create(
         ICampaignService service, IDialogService dialogs, FakeKeywordService? keywords = null, FakeArticlePlanner? planner = null, FakePromptBuilder? prompts = null, FakeWritingStyleService? styles = null,
         IArticleWritingService? writing = null, FakeKeepAwake? keepAwake = null, IArticleReviewService? reviews = null, FakeBusinessFactService? facts = null) =>
-        new(service, dialogs, keywords ?? new(), planner ?? new(), new ArticlePromptComposer(prompts ?? new(), styles ?? new(), facts ?? new()), writing ?? NoWriting(), reviews ?? NoReview(),
+        new(service, dialogs, keywords ??= new(), planner ?? new(), new ArticlePromptComposer(prompts ?? new(), styles ?? new(), facts ?? new(), keywords), writing ?? NoWriting(), reviews ?? NoReview(),
             new ServiceCollection().AddMarkup().BuildServiceProvider().GetRequiredService<IMarkupConverter>(), keepAwake ?? new());
 
     public static BusinessFactsViewModel Facts(IDialogService? dialogs = null) =>
         new(new FakeBusinessFactService(), new FakeWritingStyleService(), new FakeCampaignService(), dialogs ?? new FakeDialogService());
+
+    public static PromptTemplatesViewModel Templates(IDialogService? dialogs = null) =>
+        new(new FakePromptTemplates(), new ArticlePromptComposer(new FakePromptBuilder(), new FakeWritingStyleService(), new FakeBusinessFactService(), new FakeKeywordService()),
+            new FakeCampaignService(), NoWriting(), dialogs ?? new FakeDialogService());
 
     public static IArticleReviewService NoReview(IAiTextClient? ai = null) => new ArticleReviewService(new MemoryRepository(), ai ?? new QueueAi(), new JumpingClock());
 
@@ -79,13 +83,18 @@ internal sealed class FakePromptBuilder : IArticlePromptBuilder
 
     public IReadOnlyList<ArticlePromptInput> Articles { get; private set; } = [];
 
+    public PromptDraft? Draft { get; private set; }
+
+    /// <summary>Số bản khác nhau; null là bản nào cũng khác.</summary>
+    public int? Distinct { get; set; }
+
     public Error? NextError { get; set; }
 
-    public Task<Result<IReadOnlyList<ArticlePrompt>>> BuildAsync(ArticlePromptSettings settings, IReadOnlyList<ArticlePromptInput> articles, CancellationToken ct)
+    public Task<Result<IReadOnlyList<ArticlePrompt>>> BuildAsync(ArticlePromptSettings settings, IReadOnlyList<ArticlePromptInput> articles, CancellationToken ct, PromptDraft? draft = null)
     {
-        (Settings, Articles) = (settings, articles);
+        (Settings, Articles, Draft) = (settings, articles, draft);
         return Task.FromResult(NextError is { } error
             ? Result.Failure<IReadOnlyList<ArticlePrompt>>(error)
-            : Result.Success<IReadOnlyList<ArticlePrompt>>([.. articles.SelectMany((a, i) => Enumerable.Range(0, settings.Variants).Select(v => new ArticlePrompt(i, v, "Vai trò", $"Viết {a.Title} #{v}")))]));
+            : Result.Success<IReadOnlyList<ArticlePrompt>>([.. articles.SelectMany((a, i) => Enumerable.Range(0, settings.Variants).Select(v => new ArticlePrompt(i, v, "Vai trò", $"Viết {a.Title} #{v % (Distinct ?? 20)}")))]));
     }
 }

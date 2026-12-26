@@ -141,6 +141,7 @@ internal abstract class AiRun<TItem>(
                 }
 
                 retries++;
+                events.TryWrite(new WritingRetry(ex.Message, delay));
                 if (ex.Failure == AiFailure.RateLimited)
                 {
                     HoldEveryone(delay);

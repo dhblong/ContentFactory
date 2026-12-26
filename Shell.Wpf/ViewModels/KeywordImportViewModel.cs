@@ -29,6 +29,7 @@ public sealed partial class KeywordImportViewModel : ObservableObject
     private bool _sitesLoaded;
     private bool _syncing;
     private bool _saving;
+    private bool _filterErrorShown;
     private bool _changingRows;
     private readonly IProgress<LookupProgress> _lookupProgress;
 
@@ -189,6 +190,16 @@ public sealed partial class KeywordImportViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NeedsGoogleSettings))]
     public partial string? ErrorText { get; private set; }
+
+    /// <summary>Báo thêm bằng toast. Khi lọc AI nhiều lô, số từ trong câu lỗi đổi liên tục nên chỉ báo lần đầu.</summary>
+    partial void OnErrorTextChanged(string? value)
+    {
+        if (value is not null && !_filterErrorShown)
+        {
+            _filterErrorShown = ProgressText.Length > 0;
+            _dialogs.ShowError(value);
+        }
+    }
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NeedsGoogleSettings))]
@@ -400,6 +411,7 @@ public sealed partial class KeywordImportViewModel : ObservableObject
         var total = (rows.Count + KeywordService.AiFilterLotSize - 1) / KeywordService.AiFilterLotSize;
         var uncheckedCount = 0;
         string? firstError = null;
+        _filterErrorShown = false;
         ErrorText = null;
         IsGoogleError = false;
         await RunAsync(ManualTab, async () =>
@@ -605,6 +617,7 @@ public sealed partial class KeywordImportViewModel : ObservableObject
         {
             IsBusy = false;
             ProgressText = string.Empty;
+            _filterErrorShown = false;
         }
     }
 

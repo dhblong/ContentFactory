@@ -8,6 +8,7 @@ public sealed class KeywordGroupingViewModelTests
 {
     private static readonly AiModelChoice Gemini = new("Gemini", AiKind.Gemini, "k", "flash", "", true);
     private readonly FakeKeywordService _service = new();
+    private readonly FakeDialogService _dialogs = new();
 
     /// <summary>Kho: đèn ngủ gỗ 500, đèn thả 300, bàn trà 200, asdf 100 (chưa nhóm) và ghế 50 (nhóm "Bàn ghế").</summary>
     private async Task<KeywordsViewModel> PageAsync()
@@ -19,7 +20,7 @@ public sealed class KeywordGroupingViewModelTests
         _service.Add("bàn trà", 200);
         _service.Add("asdf", 100);
         _service.Add("ghế", 50, furniture.Id);
-        var page = new KeywordsViewModel(_service, new FakeDialogService());
+        var page = new KeywordsViewModel(_service, _dialogs);
         await page.LoadCommand.ExecuteAsync(null);
         page.ToggleGroupingCommand.Execute(null);
         return page;
@@ -93,59 +94,92 @@ public sealed class KeywordGroupingViewModelTests
     }
 
     [Fact]
-    public async Task Review_lists_groups_by_volume_and_saves_only_ticked_ones()
+    public async Task A_finished_run_is_already_saved_and_lists_groups_by_volume()
     {
         var page = await ReviewingAsync();
         var grouping = page.Grouping;
+
+        Assert.Equal(["Bàn ghế", "Đèn ngủ", "Đèn thả"], _service.Assigned.Select(a => a.Group).Order(StringComparer.Ordinal));
         Assert.Equal(
             [("Đèn ngủ", "1 từ · 500 lượt/tháng", "đèn ngủ gỗ"), ("Đèn thả", "1 từ · 300 lượt/tháng", "đèn thả"), ("Bàn ghế", "1 từ · 200 lượt/tháng · nhóm đã có", "bàn trà")],
             grouping.Results.Select(r => (r.Name, r.SummaryText, r.WordsText)));
-        Assert.Equal("1 từ chưa xếp được, sẽ để nguyên chưa có nhóm.", grouping.UnassignedText);
-        Assert.Equal("Lưu 3 nhóm · 3 từ", grouping.SaveText);
-        Assert.Empty(_service.Assigned);
+        Assert.Equal("1 từ chưa xếp được, vẫn chưa có nhóm.", grouping.UnassignedText);
+        Assert.Equal("Đã xếp và lưu 3 từ khóa vào 3 nhóm.", page.Notice);
+        Assert.Contains(page.GroupFilters, g => g.Title == "Đèn ngủ");
+        Assert.False(grouping.HasUnsaved);
+        Assert.False(grouping.SaveCommand.CanExecute(null));
 
-        grouping.Results[1].IsChecked = false;
-        Assert.Equal("Lưu 2 nhóm · 2 từ", grouping.SaveText);
-        await grouping.SaveCommand.ExecuteAsync(null);
-
-        Assert.Equal(["Đèn ngủ", "Bàn ghế"], _service.Assigned.Select(a => a.Group));
-        Assert.Equal("Đã xếp 2 từ khóa vào 2 nhóm.", page.Notice);
+        grouping.FinishCommand.Execute(null);
         Assert.False(grouping.IsOpen);
         Assert.Equal(GroupingStep.Start, grouping.Step);
-        Assert.Contains(page.GroupFilters, g => g.Title == "Đèn ngủ");
-        Assert.Equal("Sẽ gom 2 từ đang hiện, khoảng 2 lần gọi AI (bỏ qua 3 từ đã có nhóm).", grouping.ScopeText);
+        Assert.Equal("Sẽ gom 1 từ đang hiện, khoảng 2 lần gọi AI (bỏ qua 4 từ đã có nhóm).", grouping.ScopeText);
     }
 
     [Fact]
-    public async Task Words_deleted_while_reviewing_are_not_saved()
+    public async Task Each_lot_is_saved_before_the_next_one_is_sent()
     {
-        var page = await ReviewingAsync();
-        page.SetSelectedRows([page.Rows.Single(r => r.Text == "đèn thả")]);
+        var page = await EditingAsync();
+        var grouping = page.Grouping;
+        _service.GroupGate = new TaskCompletionSource();
+        _service.AssignLots.Add(new GroupAssignLot(1, 2, 0, [1, 2], null));
+        _service.AssignLots.Add(new GroupAssignLot(2, 2, 2, [0, null], null));
+
+        var assigning = grouping.AssignCommand.ExecuteAsync(null);
+
+        Assert.Equal(["Đèn ngủ", "Đèn thả"], _service.Assigned.Select(a => a.Group));
+        Assert.Equal("Đang xếp từ vào nhóm… lô 2/2 · đã lưu 2 từ", grouping.ProgressText);
+        _service.GroupGate.SetResult();
+        await assigning;
+        Assert.Equal(["Đèn ngủ", "Đèn thả", "Bàn ghế"], _service.Assigned.Select(a => a.Group));
+    }
+
+    [Fact]
+    public async Task Words_deleted_while_running_are_not_saved()
+    {
+        var page = await EditingAsync();
+        _service.GroupGate = new TaskCompletionSource();
+        _service.AssignLots.Add(new GroupAssignLot(1, 2, 0, [1, null], null));
+        _service.AssignLots.Add(new GroupAssignLot(2, 2, 2, [0, 0], null));
+        var assigning = page.Grouping.AssignCommand.ExecuteAsync(null);
+        page.SetSelectedRows([page.Rows.Single(r => r.Text == "asdf")]);
         await page.DeleteCommand.ExecuteAsync(null);
+        var tea = page.Rows.Single(r => r.Text == "bàn trà").Id;
 
-        await page.Grouping.SaveCommand.ExecuteAsync(null);
+        _service.GroupGate.SetResult();
+        await assigning;
 
-        Assert.Equal(["Đèn ngủ", "Bàn ghế"], _service.Assigned.Select(a => a.Group));
+        Assert.Equal([tea], _service.Assigned[^1].Ids);
     }
 
     [Fact]
-    public async Task A_failed_save_keeps_the_rest_for_another_try()
+    public async Task A_failed_save_stops_the_run_and_can_be_retried_without_asking_the_ai_again()
     {
-        var page = await ReviewingAsync();
+        var page = await EditingAsync();
+        var grouping = page.Grouping;
+        _service.AssignLots.Add(new GroupAssignLot(1, 2, 0, [1, 2], null));
+        _service.AssignLots.Add(new GroupAssignLot(2, 2, 2, [0, 0], null));
         _service.AssignError = new InvalidOperationException("mất kết nối");
 
-        await page.Grouping.SaveCommand.ExecuteAsync(null);
+        await grouping.AssignCommand.ExecuteAsync(null);
 
-        Assert.Equal("Mới lưu được 0/3 nhóm: mất kết nối. Bấm Lưu để lưu tiếp phần còn lại.", page.Grouping.ErrorText);
-        Assert.Equal(3, page.Grouping.Results.Count);
+        Assert.Equal("Không lưu được lô 1/2 nên đã dừng: mất kết nối. Bấm Lưu lại khi kho hoạt động trở lại.", grouping.ErrorText);
+        Assert.Equal(grouping.ErrorText, _dialogs.Errors[^1]);
+        Assert.Equal(GroupingStep.Review, grouping.Step);
+        Assert.Equal("Lưu lại 2 từ", grouping.SaveText);
+        Assert.Equal("2 từ chưa xếp được, vẫn chưa có nhóm.", grouping.UnassignedText);
+
         _service.AssignError = null;
-        await page.Grouping.SaveCommand.ExecuteAsync(null);
-        Assert.Equal(3, _service.Assigned.Count);
-        Assert.False(page.Grouping.IsOpen);
+        await grouping.SaveCommand.ExecuteAsync(null);
+
+        Assert.Equal(["Đèn ngủ", "Đèn thả"], _service.Assigned.Select(a => a.Group));
+        Assert.Single(_service.GroupAssignCalls);
+        Assert.False(grouping.HasUnsaved);
+        Assert.Null(grouping.ErrorText);
+        Assert.Equal(2, grouping.Results.Count);
     }
 
     [Fact]
-    public async Task Cancelling_keeps_finished_lots_in_both_steps()
+    public async Task Cancelling_keeps_saved_lots_and_going_on_sends_only_the_rest()
     {
         var page = await PageAsync();
         var grouping = page.Grouping;
@@ -164,15 +198,24 @@ public sealed class KeywordGroupingViewModelTests
         _service.AssignLots.Add(new GroupAssignLot(1, 2, 0, [1, 1], null));
         _service.AssignLots.Add(new GroupAssignLot(2, 2, 2, [0, 0], null));
         var assigning = grouping.AssignCommand.ExecuteAsync(null);
-        Assert.Equal("Đang xếp từ vào nhóm… lô 2/2", grouping.ProgressText);
         grouping.CancelCommand.Execute(null);
         await assigning;
 
         Assert.Equal(GroupingStep.Review, grouping.Step);
+        Assert.Equal("Đèn", Assert.Single(_service.Assigned).Group);
         Assert.Equal("đèn ngủ gỗ, đèn thả", Assert.Single(grouping.Results).WordsText);
-        Assert.Equal("2 từ chưa xếp được, sẽ để nguyên chưa có nhóm.", grouping.UnassignedText);
+        Assert.Equal("2 từ chưa xếp được, vẫn chưa có nhóm.", grouping.UnassignedText);
+
         grouping.BackCommand.Execute(null);
         Assert.Equal(GroupingStep.Edit, grouping.Step);
+        Assert.True(grouping.Drafts.Single(d => d.Name == "Đèn").IsExisting);
+        _service.AssignLots.Clear();
+        _service.AssignLots.Add(new GroupAssignLot(1, 1, 0, [0, 1], null));
+        await grouping.AssignCommand.ExecuteAsync(null);
+
+        Assert.Equal(["bàn trà", "asdf"], _service.GroupAssignCalls[^1].Keywords);
+        Assert.Equal(["đèn ngủ gỗ, đèn thả, asdf", "bàn trà"], grouping.Results.Select(r => r.WordsText));
+        Assert.Equal("Mọi từ đều đã có nhóm.", grouping.UnassignedText);
         grouping.BackCommand.Execute(null);
         Assert.Equal(GroupingStep.Start, grouping.Step);
     }
@@ -186,6 +229,7 @@ public sealed class KeywordGroupingViewModelTests
         await page.Grouping.ProposeCommand.ExecuteAsync(null);
 
         Assert.Equal("Lô 1/1 bị lỗi: Gemini lỗi: 401", page.Grouping.ErrorText);
+        Assert.Equal([page.Grouping.ErrorText!], _dialogs.Errors);
         Assert.Equal(GroupingStep.Start, page.Grouping.Step);
     }
 

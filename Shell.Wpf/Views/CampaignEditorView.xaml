@@ -555,6 +555,7 @@
                             </WrapPanel>
                             <ProgressBar Height="6" Margin="0,6,0,0" Minimum="0" Maximum="{Binding TotalCount, Mode=OneWay}" Value="{Binding DoneCount, Mode=OneWay}"
                                          Visibility="{Binding IsShownRunning, Converter={StaticResource BoolToVisibility}}" />
+                            <ProgressBar IsIndeterminate="True" Height="3" Margin="0,4,0,0" Visibility="{Binding IsShownRunning, Converter={StaticResource BoolToVisibility}}" />
                             <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Text="{Binding ProgressText}" />
                             <TextBlock Style="{StaticResource HintText}" Margin="0,2,0,0" Text="{Binding EstimateText}" />
                             <TextBlock Margin="0,6,0,0" TextWrapping="Wrap" Foreground="{StaticResource WarningTextBrush}" Text="{Binding Warning}"

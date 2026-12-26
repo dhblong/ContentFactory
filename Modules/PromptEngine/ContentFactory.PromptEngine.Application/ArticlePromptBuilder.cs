@@ -37,7 +37,11 @@ public sealed record ArticlePromptInput(
     string? Reader = null,
     int? WordCount = null,
     string? Notes = null,
-    string? Facts = null);
+    string? Facts = null)
+{
+    /// <summary>Từ liên quan tới từ khóa chính; trống thì prompt không có mục này.</summary>
+    public IReadOnlyList<string> Lsi { get; init; } = [];
+}
 
 /// <summary><see cref="Article"/> và <see cref="Variant"/> đếm từ 0.</summary>
 public sealed record ArticlePrompt(int Article, int Variant, string System, string User)
@@ -49,20 +53,22 @@ public sealed record ArticlePrompt(int Article, int Variant, string System, stri
 public interface IArticlePromptBuilder
 {
     /// <summary>Ghép prompt từ thư viện khối; không gọi AI, không lưu gì.</summary>
-    Task<Result<IReadOnlyList<ArticlePrompt>>> BuildAsync(ArticlePromptSettings settings, IReadOnlyList<ArticlePromptInput> articles, CancellationToken ct);
+    /// <param name="draft">Bản mẫu chưa lưu, để xem trước.</param>
+    Task<Result<IReadOnlyList<ArticlePrompt>>> BuildAsync(
+        ArticlePromptSettings settings, IReadOnlyList<ArticlePromptInput> articles, CancellationToken ct, PromptDraft? draft = null);
 }
 
 public sealed class ArticlePromptBuilder(PromptEngineService engine) : IArticlePromptBuilder
 {
     public async Task<Result<IReadOnlyList<ArticlePrompt>>> BuildAsync(
-        ArticlePromptSettings settings, IReadOnlyList<ArticlePromptInput> articles, CancellationToken ct)
+        ArticlePromptSettings settings, IReadOnlyList<ArticlePromptInput> articles, CancellationToken ct, PromptDraft? draft = null)
     {
         ArgumentNullException.ThrowIfNull(settings);
         ArgumentNullException.ThrowIfNull(articles);
         var kind = Enum.Parse<PromptContentType>(settings.Kind.ToString());
         var style = string.Join('\n', settings.StyleRules.Where(r => !string.IsNullOrWhiteSpace(r.Value)).Select(r => $"- {r.Key}: {Indent(r.Value)}"));
         var contexts = articles.Select(a => new PromptContext(a.Title, kind, LanguageName(settings.Language), settings.Goal, settings.Tone, Variables(a, style))).ToList();
-        var compiled = await engine.CompileManyAsync(kind, contexts, settings.Variants, settings.Seed, ct);
+        var compiled = await engine.CompileManyAsync(kind, contexts, settings.Variants, settings.Seed, ct, draft);
         return compiled.IsSuccess
             ? Result.Success<IReadOnlyList<ArticlePrompt>>([.. compiled.Value.SelectMany((prompts, article) => prompts.Select((p, variant) => new ArticlePrompt(article, variant, p.System, p.User)))])
             : Result.Failure<IReadOnlyList<ArticlePrompt>>(compiled.Error);
@@ -70,9 +76,9 @@ public sealed class ArticlePromptBuilder(PromptEngineService engine) : IArticleP
 
     private static Dictionary<string, string> Variables(ArticlePromptInput article, string style) => new()
     {
-        ["style"] = style,
-        ["reader"] = article.Reader ?? "",
-        ["intent"] = article.Intent switch
+        [PromptVariables.Style] = style,
+        [PromptVariables.Reader] = article.Reader ?? "",
+        [PromptVariables.Intent] = article.Intent switch
         {
             ArticlePromptIntent.Learn => "tìm hiểu, muốn biết cách làm",
             ArticlePromptIntent.Ideas => "tìm mẫu và ý tưởng",
@@ -80,7 +86,7 @@ public sealed class ArticlePromptBuilder(PromptEngineService engine) : IArticleP
             ArticlePromptIntent.Buy => "muốn mua ngay",
             _ => "",
         },
-        ["approach"] = article.Intent switch
+        [PromptVariables.Approach] = article.Intent switch
         {
             ArticlePromptIntent.Learn => "Viết bài hướng dẫn: trả lời thẳng câu hỏi chính ngay đầu bài, sau đó giải thích từng bước hoặc từng ý, nêu lỗi thường gặp.",
             ArticlePromptIntent.Ideas => "Viết bài gợi ý mẫu và ý tưởng: chia theo phong cách, không gian hoặc nhu cầu; mỗi ý nói rõ hợp với ai và cách áp dụng.",
@@ -88,11 +94,12 @@ public sealed class ArticlePromptBuilder(PromptEngineService engine) : IArticleP
             ArticlePromptIntent.Buy => "Viết bài cho người sắp mua: nêu lợi ích chính, giải đáp băn khoăn trước khi mua, kết bằng lời mời hành động rõ ràng.",
             _ => "",
         },
-        ["main_keyword"] = article.MainKeyword ?? "",
-        ["secondary_keywords"] = string.Join('\n', (article.SecondaryKeywords ?? []).Select(k => $"- {k}")),
-        ["word_count"] = article.WordCount?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
-        ["notes"] = article.Notes ?? "",
-        ["facts"] = article.Facts ?? "",
+        [PromptVariables.MainKeyword] = article.MainKeyword ?? "",
+        [PromptVariables.SecondaryKeywords] = string.Join('\n', (article.SecondaryKeywords ?? []).Select(k => $"- {k}")),
+        [PromptVariables.Lsi] = string.Join('\n', article.Lsi.Select(k => $"- {k}")),
+        [PromptVariables.WordCount] = article.WordCount?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "",
+        [PromptVariables.Notes] = article.Notes ?? "",
+        [PromptVariables.Facts] = article.Facts ?? "",
     };
 
     private static string Indent(string text) => text.Trim().Contains('\n', StringComparison.Ordinal)

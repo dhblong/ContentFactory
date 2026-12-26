@@ -8,23 +8,15 @@ public sealed class PromptEngineService(
     ICombinationStrategy strategy,
     IPromptCompiler compiler)
 {
-    public async Task<Result<IReadOnlyList<CompiledPrompt>>> CompileAsync(
-        PromptContext context,
-        int variantCount,
-        string seed,
-        CancellationToken ct)
-    {
-        var many = await CompileManyAsync(context.ContentType, [context], variantCount, seed, ct);
-        return many.IsSuccess ? Result.Success(many.Value[0]) : Result.Failure<IReadOnlyList<CompiledPrompt>>(many.Error);
-    }
-
-    /// <summary>Như <see cref="CompileAsync"/> cho nhiều bài cùng loại; thư viện prompt chỉ đọc một lần.</summary>
+    /// <summary>Ghép prompt cho nhiều bài cùng loại; thư viện prompt chỉ đọc một lần.</summary>
+    /// <param name="draft">Bản chưa lưu dùng thay cho phần cùng mã; dùng để xem trước.</param>
     public async Task<Result<IReadOnlyList<IReadOnlyList<CompiledPrompt>>>> CompileManyAsync(
         PromptContentType contentType,
         IReadOnlyList<PromptContext> contexts,
         int variantCount,
         string seed,
-        CancellationToken ct)
+        CancellationToken ct,
+        PromptDraft? draft = null)
     {
         if (variantCount is < 1 or > 20)
         {
@@ -37,9 +29,21 @@ public sealed class PromptEngineService(
             return Result.Failure<IReadOnlyList<IReadOnlyList<CompiledPrompt>>>(PromptEngineErrors.RecipeNotFound);
         }
 
-        var blocks = await library.GetBlocksAsync(contentType, ct);
+        IReadOnlyList<PromptBlock> blocks =
+        [
+            .. (await library.ListBlocksAsync(ct))
+                .Where(b => b.ContentTypes.Contains(contentType))
+                .Select(b => b.Id == draft?.PartId ? b with { CustomContent = PromptTemplateService.Clean(draft.Text) } : b),
+        ];
         // Trục biến thể chỉ để các bản của cùng một bài khác nhau; một bản thì để kiểu bài quyết định.
-        var axes = variantCount == 1 ? [] : await library.GetAxesAsync(contentType, ct);
+        IReadOnlyList<VariationAxis> axes = variantCount == 1
+            ? []
+            :
+            [
+                .. (await library.ListAxesAsync(ct))
+                    .Where(a => a.ContentTypes.Contains(contentType))
+                    .Select(a => a.Id == draft?.PartId ? a with { CustomValues = PromptTemplateService.Values(draft.Text) } : a),
+            ];
         var all = new List<IReadOnlyList<CompiledPrompt>>(contexts.Count);
         foreach (var context in contexts)
         {
@@ -47,7 +51,7 @@ public sealed class PromptEngineService(
             foreach (var axisValues in strategy.Plan(axes, variantCount, context.Topic, contentType, seed))
             {
                 var blockIds = SelectBlocks(recipe, blocks, context, axisValues, seed);
-                var result = compiler.Compile(context, recipe, blocks, axisValues, blockIds, seed);
+                var result = compiler.Compile(context, recipe, blocks, axisValues, blockIds);
                 if (result.IsFailure)
                 {
                     return Result.Failure<IReadOnlyList<IReadOnlyList<CompiledPrompt>>>(result.Error);
@@ -73,7 +77,7 @@ public sealed class PromptEngineService(
         foreach (var slot in recipe.Slots)
         {
             var candidates = blocks
-                .Where(b => b.Slot == slot.Slot && b.ContentTypes.Contains(context.ContentType))
+                .Where(b => b.Slot == slot.Slot)
                 .Where(b => slot.BlockIds.Count == 0 || slot.BlockIds.Contains(b.Id))
                 .OrderBy(b => b.Id)
                 .ToArray();

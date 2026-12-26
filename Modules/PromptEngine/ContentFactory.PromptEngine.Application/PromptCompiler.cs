@@ -1,70 +1,50 @@
-using System.Text;
 using System.Text.RegularExpressions;
-using ContentFactory.BuildingBlocks.Hashing;
 using ContentFactory.BuildingBlocks.Results;
 using ContentFactory.PromptEngine.Domain;
 
 namespace ContentFactory.PromptEngine.Application;
 
-public sealed partial class PromptCompiler(IContentHasher hasher) : IPromptCompiler
+public sealed partial class PromptCompiler : IPromptCompiler
 {
     public Result<CompiledPrompt> Compile(
         PromptContext context,
         PromptRecipe recipe,
         IReadOnlyList<PromptBlock> blocks,
         IReadOnlyDictionary<string, string> axisValues,
-        IReadOnlyDictionary<PromptSlot, Guid> blockIds,
-        string seed)
+        IReadOnlyDictionary<PromptSlot, Guid> blockIds)
     {
         var variables = BuildVariables(context, axisValues);
         foreach (var slot in recipe.Slots.Where(s => s.Required))
         {
             if (!blockIds.ContainsKey(slot.Slot) || blocks.All(b => b.Id != blockIds[slot.Slot]))
             {
-                return Result.Failure<CompiledPrompt>(PromptEngineErrors.MissingVariable);
+                return Result.Failure<CompiledPrompt>(PromptEngineErrors.MissingBlock);
             }
         }
 
         string Join(params PromptSlot[] slots) =>
             string.Join("\n\n", slots.Select(s => RenderSlot(blocks, blockIds, s, variables).Trim()).Where(s => s.Length > 0));
 
-        var system = Join(PromptSlot.Role, PromptSlot.Context, PromptSlot.Tone);
-        var user = Join(PromptSlot.Task, PromptSlot.Constraints, PromptSlot.OutputFormat, PromptSlot.Example);
-        var fingerprint = hasher.Hash($"{seed}\0{system}\0{user}");
-        var tokenEstimate = (system.Length + user.Length + 2) / 4;
-
         return Result.Success(new CompiledPrompt(
-            system,
-            user,
-            null,
-            new CombinationKey(context.Topic.Normalize(NormalizationForm.FormC), axisValues, blockIds),
-            fingerprint,
-            tokenEstimate));
+            Join(PromptSlot.Role, PromptSlot.Context, PromptSlot.Tone),
+            Join(PromptSlot.Task, PromptSlot.Constraints, PromptSlot.OutputFormat, PromptSlot.Example)));
     }
 
-    private static IReadOnlyDictionary<string, string> BuildVariables(PromptContext context, IReadOnlyDictionary<string, string> axisValues)
+    private static Dictionary<string, string> BuildVariables(PromptContext context, IReadOnlyDictionary<string, string> axisValues)
     {
-        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        var values = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["topic"] = context.Topic,
-            ["content_type"] = ContentTypeName(context.ContentType),
-            ["language"] = context.Language,
-            ["goal"] = context.Goal ?? string.Empty,
-            ["tone"] = context.Tone ?? string.Empty,
-            // Khối prompt dùng {{variation}} nên thêm trục mới không phải sửa khối, và tên trục có dấu vẫn dùng được.
-            ["variation"] = string.Join('\n', axisValues.Select(v => $"- {v.Key}: {v.Value}")),
+            [PromptVariables.Topic] = context.Topic,
+            [PromptVariables.ContentType] = ContentTypeName(context.ContentType),
+            [PromptVariables.Language] = context.Language,
+            [PromptVariables.Goal] = context.Goal ?? string.Empty,
+            [PromptVariables.Tone] = context.Tone ?? string.Empty,
+            // Khối dùng chung một biến cho mọi trục, nên tên trục có dấu và trục mới đều dùng được.
+            [PromptVariables.Variation] = string.Join('\n', axisValues.Select(v => $"- {v.Key}: {v.Value}")),
         };
-        foreach (var value in axisValues)
+        foreach (var value in context.Variables ?? new Dictionary<string, string>())
         {
             values[value.Key] = value.Value;
-        }
-
-        if (context.Variables is not null)
-        {
-            foreach (var value in context.Variables)
-            {
-                values[value.Key] = value.Value;
-            }
         }
 
         return values;
@@ -95,17 +75,11 @@ public sealed partial class PromptCompiler(IContentHasher hasher) : IPromptCompi
     private static string Render(string template, IReadOnlyDictionary<string, string> variables)
     {
         var rendered = ConditionalPattern().Replace(template, match =>
-        {
-            var key = match.Groups["key"].Value;
-            return variables.TryGetValue(key, out var value) && !string.IsNullOrWhiteSpace(value)
+            variables.TryGetValue(match.Groups["key"].Value, out var value) && !string.IsNullOrWhiteSpace(value)
                 ? match.Groups["body"].Value
-                : string.Empty;
-        });
-
-        return VariablePattern().Replace(rendered, match =>
-            variables.TryGetValue(match.Groups["key"].Value, out var value)
-                ? value
                 : string.Empty);
+
+        return VariablePattern().Replace(rendered, match => variables.GetValueOrDefault(match.Groups["key"].Value, string.Empty));
     }
 
     [GeneratedRegex(@"\{\{#if:(?<key>[^}]+)\}\}(?<body>[\s\S]*?)\{\{/if:\k<key>\}\}")]

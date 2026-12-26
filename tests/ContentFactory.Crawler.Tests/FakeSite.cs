@@ -14,6 +14,11 @@ internal sealed class FakeSite : IPageFetcher, IHtmlAnalyzer
 
     public int MaxInFlight { get; private set; }
 
+    /// <summary>Pages linked from the start page answer only once this many are in flight, so the overlap does not depend on machine load.</summary>
+    public int HoldUntilInFlight { get; init; }
+
+    private readonly TaskCompletionSource _overlapped = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
     public FakeSite Page(string url, params string[] links)
     {
         _responses[url] = new FetchResult(200, "text/html; charset=utf-8", null, "<html/>", false, 5, null);
@@ -46,11 +51,19 @@ internal sealed class FakeSite : IPageFetcher, IHtmlAnalyzer
         {
             _inFlight++;
             MaxInFlight = Math.Max(MaxInFlight, _inFlight);
+            if (_inFlight >= HoldUntilInFlight)
+            {
+                _overlapped.TrySetResult();
+            }
         }
 
         try
         {
             await Task.Yield();
+            if (HoldUntilInFlight > 0 && url.AbsolutePath != "/")
+            {
+                await _overlapped.Task.WaitAsync(TimeSpan.FromSeconds(10), ct);
+            }
 
             return _responses.TryGetValue(url.AbsoluteUri, out var result)
                 ? result

@@ -5,39 +5,43 @@
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d"
-             IsHitTestVisible="False"
              Focusable="False"
+             HorizontalAlignment="Right" VerticalAlignment="Bottom"
              Visibility="{Binding Message, ElementName=ToastRoot, Converter={StaticResource NullToCollapsed}}">
-    <Grid>
-        <Border x:Name="Toast" Style="{StaticResource MessageBar}" Tag="True"
-                HorizontalAlignment="Right" VerticalAlignment="Bottom"
-                Margin="0,0,24,20" Opacity="0" MaxWidth="520">
-            <Border.Effect>
-                <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.18" />
-            </Border.Effect>
-            <Border.Triggers>
-                <EventTrigger RoutedEvent="Binding.TargetUpdated">
-                    <BeginStoryboard>
-                        <Storyboard>
-                            <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="Opacity">
-                                <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0" />
-                                <LinearDoubleKeyFrame KeyTime="0:0:0.15" Value="1" />
-                                <LinearDoubleKeyFrame KeyTime="0:0:4" Value="1" />
-                                <LinearDoubleKeyFrame KeyTime="0:0:4.5" Value="0" />
-                            </DoubleAnimationUsingKeyFrames>
-                        </Storyboard>
-                    </BeginStoryboard>
-                </EventTrigger>
-            </Border.Triggers>
-            <StackPanel Orientation="Horizontal">
-                <TextBlock Style="{StaticResource Icon}" Text="&#xF071;" FontSize="14"
-                           Foreground="{StaticResource AlertDangerTextBrush}" />
-                <TextBlock x:Name="ToastText" Text="{Binding Message, ElementName=ToastRoot, NotifyOnTargetUpdated=True}"
-                           Margin="8,0,0,0" TextWrapping="Wrap" MaxWidth="470"
-                           Foreground="{StaticResource AlertDangerTextBrush}"
-                           Binding.TargetUpdated="OnToastUpdated"
-                           AutomationProperties.LiveSetting="Assertive" />
-            </StackPanel>
-        </Border>
-    </Grid>
+    <!-- Hiện 10 giây rồi ẩn hẳn (Collapsed) để không chặn chuột vào nút nằm bên dưới. -->
+    <Border x:Name="Toast" Style="{StaticResource MessageBar}" Tag="True"
+            Margin="0,0,24,20" Opacity="0" MaxWidth="520">
+        <Border.Effect>
+            <DropShadowEffect BlurRadius="12" ShadowDepth="2" Opacity="0.18" />
+        </Border.Effect>
+        <Border.Triggers>
+            <EventTrigger RoutedEvent="Binding.TargetUpdated">
+                <BeginStoryboard>
+                    <Storyboard>
+                        <DoubleAnimationUsingKeyFrames Storyboard.TargetProperty="Opacity">
+                            <LinearDoubleKeyFrame KeyTime="0:0:0" Value="0" />
+                            <LinearDoubleKeyFrame KeyTime="0:0:0.15" Value="1" />
+                            <LinearDoubleKeyFrame KeyTime="0:0:10" Value="1" />
+                            <LinearDoubleKeyFrame KeyTime="0:0:10.5" Value="0" />
+                        </DoubleAnimationUsingKeyFrames>
+                        <ObjectAnimationUsingKeyFrames Storyboard.TargetProperty="Visibility">
+                            <DiscreteObjectKeyFrame KeyTime="0:0:0" Value="{x:Static Visibility.Visible}" />
+                            <DiscreteObjectKeyFrame KeyTime="0:0:10.5" Value="{x:Static Visibility.Collapsed}" />
+                        </ObjectAnimationUsingKeyFrames>
+                    </Storyboard>
+                </BeginStoryboard>
+            </EventTrigger>
+        </Border.Triggers>
+        <DockPanel>
+            <TextBlock DockPanel.Dock="Left" Style="{StaticResource Icon}" Text="&#xF071;" FontSize="14"
+                       Foreground="{StaticResource AlertDangerTextBrush}" />
+            <Button DockPanel.Dock="Right" Style="{StaticResource ToolbarButton}" Margin="12,0,0,0" VerticalAlignment="Center"
+                    Content="Đóng" Click="OnClose" AutomationProperties.Name="Đóng thông báo lỗi" />
+            <TextBlock x:Name="ToastText" Text="{Binding Message, ElementName=ToastRoot, NotifyOnTargetUpdated=True}"
+                       Margin="8,0,0,0" TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="200" VerticalAlignment="Center"
+                       Foreground="{StaticResource AlertDangerTextBrush}"
+                       Binding.TargetUpdated="OnToastUpdated"
+                       AutomationProperties.LiveSetting="Assertive" />
+        </DockPanel>
+    </Border>
 </UserControl>

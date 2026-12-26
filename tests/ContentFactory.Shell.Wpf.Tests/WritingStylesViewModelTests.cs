@@ -277,7 +277,7 @@ public sealed class WritingStylesViewModelTests
         service.Seed("Tư vấn", StyleGuide.Empty, "Bài 1", "Bài 2");
         service.AiModels.Add(new("AI", ContentFactory.Ai.AiKind.OpenAI, "k", "m", "", true));
         var ai = new ContentFactory.ContentGeneration.Tests.QueueAi();
-        var vm = new WritingStylesViewModel(service, new FakeDialogService(), EditorVm.NoReview(ai));
+        var vm = new WritingStylesViewModel(service, _dialogs, EditorVm.NoReview(ai));
         await vm.LoadCommand.ExecuteAsync(null);
         var style = vm.Selected!;
         Assert.False(style.ScoreSamplesCommand.CanExecute(null));
@@ -288,6 +288,7 @@ public sealed class WritingStylesViewModelTests
 
         Assert.Equal("100 điểm", style.Samples[0].ScoreText);
         Assert.StartsWith("Chưa chấm được", style.Samples[1].ScoreText);
+        Assert.Equal([style.Samples[1].ScoreText!], _dialogs.Errors);
         Assert.Contains("Đã chấm 1 bài mẫu, thấp nhất 100 điểm", style.Notice);
         Assert.False(style.IsAnalyzing);
     }

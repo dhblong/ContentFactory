@@ -16,6 +16,7 @@ public static class DependencyInjection
         services.AddSingleton<ICombinationStrategy, BalancedRoundRobinStrategy>();
         services.AddSingleton<IPromptCompiler, PromptCompiler>();
         services.AddSingleton<PromptEngineService>();
+        services.AddSingleton<IPromptTemplateService, PromptTemplateService>();
         services.AddSingleton<IArticlePromptBuilder, ArticlePromptBuilder>();
         return services;
     }

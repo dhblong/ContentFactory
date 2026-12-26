@@ -57,6 +57,7 @@ public static class CompositionRoot
 
         services.AddSingleton<DatabaseStartup>();
         services.AddSingleton<WpfToastService>();
+        services.AddSingleton<AiActivityIndicator>();
         services.AddSingleton<IDialogService, WpfDialogService>();
         services.AddSingleton<IKeepAwake, WindowsKeepAwake>();
         services.AddSingleton<ArticlePromptComposer>();
@@ -73,6 +74,7 @@ public static class CompositionRoot
         services.AddSingleton<KeywordsViewModel>();
         services.AddSingleton<WritingStylesViewModel>();
         services.AddSingleton<BusinessFactsViewModel>();
+        services.AddSingleton<PromptTemplatesViewModel>();
         services.AddSingleton<MainViewModel>();
         services.AddTransient<MainWindow>();
 

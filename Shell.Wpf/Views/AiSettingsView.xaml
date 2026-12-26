@@ -17,7 +17,10 @@
             </Button>
             <Border Style="{StaticResource MessageBar}" Tag="{Binding IsStatusError}"
                     Visibility="{Binding StatusMessage, Converter={StaticResource NullToCollapsed}}">
-                <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" />
+                <StackPanel>
+                    <TextBlock Text="{Binding StatusMessage}" TextWrapping="Wrap" />
+                    <ProgressBar IsIndeterminate="True" Height="4" Margin="0,6,0,0" Visibility="{Binding IsBusy, Converter={StaticResource BoolToVisibility}}" />
+                </StackPanel>
             </Border>
         </DockPanel>
 

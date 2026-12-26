@@ -140,6 +140,15 @@ public sealed partial class WrittenArticlesViewModel(
     [ObservableProperty]
     public partial string? ErrorText { get; private set; }
 
+    /// <summary>Lỗi nào hiện trong panel cũng báo bằng toast, để không bị bỏ sót khi đang cuộn hoặc ở trang khác.</summary>
+    partial void OnErrorTextChanged(string? value)
+    {
+        if (value is not null)
+        {
+            dialogs.ShowError(value);
+        }
+    }
+
     [ObservableProperty]
     public partial string? Notice { get; private set; }
 
@@ -221,7 +230,7 @@ public sealed partial class WrittenArticlesViewModel(
                 {
                     var key = new ArticleKey(p.Article.Id, p.Variant);
                     var plan = p.Article.Plan;
-                    var job = new ArticleJob(key, ((p.Article.Number - 1) * p.Variants) + p.Variant, p.System, p.User, plan?.MainKeyword, plan?.WordCount, social);
+                    var job = new ArticleJob(key, ((p.Article.Number - 1) * p.Variants) + p.Variant, p.System, p.User, plan?.MainKeyword, p.WordCount, social);
                     return new WrittenItemViewModel(job, p.Label, p.FileName, records.GetValueOrDefault(key)) 
                     {
                         Notes = notes.GetValueOrDefault(key, []),
@@ -568,15 +577,20 @@ public sealed partial class WrittenArticlesViewModel(
         if (_campaignId == id)
         {
             await LoadAsync();
+            var incomplete = FailedItems().Count is > 0 and var failed ? $"Đã chạy xong, còn {failed} bài lỗi."
+                : _reviewErrors.Count > 0 ? $"Đã chạy xong, còn {_reviewErrors.Count} bài AI chưa làm được."
+                : null;
             Notice = result.End.End switch
             {
-                WritingEnd.Finished => FailedItems().Count is > 0 and var failed ? $"Đã chạy xong, còn {failed} bài lỗi."
-                    : _reviewErrors.Count > 0 ? $"Đã chạy xong, còn {_reviewErrors.Count} bài AI chưa làm được."
-                    : result.Done,
+                WritingEnd.Finished => incomplete ?? result.Done,
                 WritingEnd.Paused => "Đã tạm dừng.",
                 _ => null,
             };
             ErrorText = message;
+            if (message is null && result.End.End == WritingEnd.Finished && incomplete is not null)
+            {
+                dialogs.ShowError(incomplete);
+            }
         }
         else if (message is not null)
         {
@@ -590,12 +604,30 @@ public sealed partial class WrittenArticlesViewModel(
     private async Task<WritingEnded> ConsumeAsync(Guid id, IAsyncEnumerable<WritingEvent> events)
     {
         var end = new WritingEnded(WritingEnd.Halted, null);
+        string? retryNotice = null;
         await foreach (var item in events)
         {
+            // AI đã trả lời lại (hoặc bài đó đã dừng hẳn): bỏ câu "tự thử lại", nhưng không đụng tới thông báo khác.
+            if (retryNotice is not null && Notice == retryNotice
+                && item is (ArticleChanged { Article.Status: ArticleStatus.Done or ArticleStatus.Failed } or ReviewProgress { Activity: null }))
+            {
+                Notice = null;
+            }
+
             switch (item)
             {
                 case WritingEnded ended:
                     end = ended;
+                    break;
+                case WritingRetry retry when _campaignId == id && !IsStopping:
+                    var isFirst = retryNotice is null;
+                    retryNotice = $"{retry.Error} App tự thử lại sau {Math.Ceiling(retry.Delay.TotalSeconds):0} giây.";
+                    Notice = retryNotice;
+                    if (isFirst)
+                    {
+                        dialogs.ShowError(retryNotice);
+                    }
+
                     break;
                 case ArticleChanged change when _campaignId == id:
                     Apply(change);

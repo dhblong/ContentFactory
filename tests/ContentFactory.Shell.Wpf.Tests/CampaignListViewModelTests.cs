@@ -478,7 +478,7 @@ public sealed class CampaignListViewModelTests
     {
         var main = Main(new ScriptedMigrator(Result.Success()));
 
-        Assert.Equal(["Prompt", "Xuất bản"], main.ComingSoon.Select(n => n.Title));
+        Assert.Equal(["Xuất bản"], main.ComingSoon.Select(n => n.Title));
     }
 
     /// <summary>Each call takes the next step; a step with a gate blocks until it is set.</summary>
@@ -500,7 +500,7 @@ public sealed class CampaignListViewModelTests
 
     private MainViewModel Main(IDatabaseMigrator migrator) =>
         new(_list, CrawlerVm.Create(new FakeCrawler(), _service, _dialogs), new KeywordsViewModel(_keywords, _dialogs),
-            new WritingStylesViewModel(new FakeWritingStyleService(), _dialogs, EditorVm.NoReview()), EditorVm.Facts(),
+            new WritingStylesViewModel(new FakeWritingStyleService(), _dialogs, EditorVm.NoReview()), EditorVm.Facts(), EditorVm.Templates(),
             new DatabaseStartup(migrator, new FakeSettingsService()), NewSettings);
 
     [Fact]

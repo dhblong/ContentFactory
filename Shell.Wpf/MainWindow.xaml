@@ -156,6 +156,14 @@
                             <TextBlock Style="{StaticResource SidebarLabel}" Text="Hồ sơ thông tin" />
                         </StackPanel>
                     </Button>
+                    <Button Style="{StaticResource SidebarItem}" Command="{Binding ShowPromptTemplatesCommand}"
+                            Tag="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=PromptTemplates}"
+                            ToolTip="Mẫu prompt" AutomationProperties.Name="Mẫu prompt">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource SidebarIcon}" Text="&#xE2CA;" />
+                            <TextBlock Style="{StaticResource SidebarLabel}" Text="Mẫu prompt" />
+                        </StackPanel>
+                    </Button>
                     <Button Style="{StaticResource SidebarItem}" Command="{Binding ShowCrawlerCommand}"
                             Tag="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=Crawler}"
                             ToolTip="Crawler" AutomationProperties.Name="Crawler">
@@ -270,6 +278,14 @@
                                                  Visibility="{Binding DataContext.IsDatabaseReady, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}" />
                     </Grid>
 
+                    <!-- Prompt templates page -->
+                    <Grid Visibility="{Binding Page, Converter={StaticResource PageIs}, ConverterParameter=PromptTemplates}">
+                        <ContentControl Content="{Binding}" ContentTemplate="{StaticResource DatabaseCard}"
+                                        Visibility="{Binding IsDatabaseReady, Converter={StaticResource InverseBoolToVisibility}}" />
+                        <views:PromptTemplatesView DataContext="{Binding PromptTemplates}"
+                                                   Visibility="{Binding DataContext.IsDatabaseReady, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource BoolToVisibility}}" />
+                    </Grid>
+
                     <!-- Crawler page: kept alive while hidden, so a crawl continues on other pages -->
                     <views:CrawlerView DataContext="{Binding Crawler}"
                                        Visibility="{Binding DataContext.Page, RelativeSource={RelativeSource AncestorType=Window}, Converter={StaticResource PageIs}, ConverterParameter=Crawler}" />
@@ -280,6 +296,7 @@
                 </Grid>
             </Border>
         </DockPanel>
+        <views:AiActivityBar x:Name="AiActivity" Grid.RowSpan="2" Grid.ColumnSpan="2" />
         <views:ErrorToast x:Name="GlobalToast" Grid.RowSpan="2" Grid.ColumnSpan="2" Message="{Binding Message}" />
     </Grid>
 </Window>

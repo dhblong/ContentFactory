@@ -82,6 +82,9 @@ public abstract record WritingEvent;
 
 public sealed record ArticleChanged(ArticleRecord Article, WritingSpend Spend) : WritingEvent;
 
+/// <summary>AI bận hoặc mất mạng; app tự gọi lại sau khoảng chờ này.</summary>
+public sealed record WritingRetry(string Error, TimeSpan Delay) : WritingEvent;
+
 public sealed record WritingEnded(WritingEnd End, string? Message) : WritingEvent;
 
 /// <summary>Chữ mở đầu của các lưu ý mà nơi khác cần nhận ra.</summary>

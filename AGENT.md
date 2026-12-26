@@ -48,6 +48,7 @@ Các module không tham chiếu lẫn nhau; `tests/ContentFactory.ArchitectureTe
 | Đợt 2: AI viết bài hàng loạt | Xong, chưa thử với AI thật | `2026-12-25-mass-writing-design.md` |
 | Đợt 3: AI chấm văn phong, người dùng duyệt | Xong, chưa thử với AI thật | `2026-12-25-article-review-design.md` |
 | Hồ sơ thông tin thật | Xong, chưa thử với AI thật | `2026-12-25-business-facts-design.md` |
+| Mẫu prompt, prompt mặc định mới | Xong, chưa thử với AI thật | `2026-12-26-prompt-templates-design.md` |
 
 Test MariaDB chỉ chạy khi có biến môi trường `CF_TEST_MARIADB`.
 

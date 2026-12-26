@@ -111,6 +111,10 @@ public sealed partial class KeywordsViewModel
         {
             ErrorMessage = string.Create(
                 KeywordRowViewModel.Vietnamese, $"AI chưa kiểm tra {uncheckedCount:N0} từ: {firstError ?? "AI bỏ sót khi trả lời."}");
+            if (firstError is null)
+            {
+                _dialogs.ShowError(ErrorMessage);
+            }
         }
     }
 

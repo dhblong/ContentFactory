@@ -76,6 +76,7 @@ public sealed class BusinessFactsViewModelTests
         Assert.Equal("bản cũ", profile.Drafts[1].Existing!.Data.Content);
         Assert.Equal("https://f20.vn/bai", profile.Drafts[0].Link);
         Assert.Equal("Phần 2/2 bị lỗi: hết hạn mức Tách được 3 mục. Hãy xem lại rồi lưu. Đã bỏ 2 mục AI đưa ra mà không có căn cứ trong tài liệu.", profile.Notice);
+        Assert.Equal(["Phần 2/2 bị lỗi: hết hạn mức"], _dialogs.Errors);
         Assert.Single(_facts.Facts[seeded.Id]);
 
         profile.Drafts[1].IsChecked = true;
@@ -234,7 +235,7 @@ public sealed class CampaignFactsTests
     public async Task Title_rules_come_from_the_campaign_style()
     {
         var style = _styles.Seed("Tư vấn", Guide);
-        var composer = new ArticlePromptComposer(_prompts, _styles, _facts);
+        var composer = new ArticlePromptComposer(_prompts, _styles, _facts, new FakeKeywordService());
 
         Assert.Equal("- Xưng hô: xưng em\n- Tiêu đề: ngắn; có số", await composer.TitleStyleAsync(style.Id, CancellationToken.None));
         Assert.Equal("", await composer.TitleStyleAsync(null, CancellationToken.None));

@@ -1,6 +1,3 @@
-using ContentFactory.BuildingBlocks.Results;
-using System.Text;
-
 namespace ContentFactory.PromptEngine.Domain;
 
 public enum PromptContentType
@@ -10,56 +7,31 @@ public enum PromptContentType
     LongForm,
 }
 
+/// <summary>Theo đúng thứ tự ghép vào prompt: ba phần đầu là System, các phần sau là User.</summary>
 public enum PromptSlot
 {
     Role,
     Context,
+    Tone,
     Task,
     Constraints,
-    Tone,
     OutputFormat,
     Example,
 }
 
-public sealed record PromptBlock
+/// <param name="CustomContent">Bản người dùng sửa; null là đang dùng mặc định.</param>
+public sealed record PromptBlock(
+    Guid Id, PromptSlot Slot, string DefaultContent, IReadOnlySet<PromptContentType> ContentTypes, string? CustomContent = null)
 {
-    private PromptBlock(Guid id, PromptSlot slot, string content, IReadOnlySet<PromptContentType> contentTypes, int version)
-    {
-        Id = id;
-        Slot = slot;
-        Content = content;
-        ContentTypes = contentTypes;
-        Version = version;
-    }
-
-    public Guid Id { get; }
-    public PromptSlot Slot { get; }
-    public string Content { get; }
-    public IReadOnlySet<PromptContentType> ContentTypes { get; }
-    public int Version { get; }
-
-    public static Result<PromptBlock> Create(PromptSlot slot, string content, IEnumerable<PromptContentType> contentTypes)
-    {
-        content = content?.Trim() ?? string.Empty;
-        var types = contentTypes?.Distinct().ToHashSet() ?? [];
-        Error? error = content.Length == 0
-            ? PromptEngineErrors.BlockContentRequired
-            : types.Count == 0
-                ? PromptEngineErrors.BlockContentTypeRequired
-                : null;
-
-        return error is null
-            ? Result.Success(new PromptBlock(Guid.NewGuid(), slot, content, types, 1))
-            : Result.Failure<PromptBlock>(error);
-    }
-
-    public static PromptBlock Rehydrate(Guid id, PromptSlot slot, string content, IEnumerable<PromptContentType> contentTypes, int version) =>
-        new(id, slot, content, contentTypes.Distinct().ToHashSet(), version);
+    public string Content => CustomContent ?? DefaultContent;
 }
 
-public sealed record VariationValue(string Text, int Weight = 1);
-
-public sealed record VariationAxis(Guid Id, string Name, IReadOnlyList<VariationValue> Values);
+/// <param name="CustomValues">Bản người dùng sửa; null là đang dùng mặc định.</param>
+public sealed record VariationAxis(
+    Guid Id, string Name, IReadOnlyList<string> DefaultValues, IReadOnlySet<PromptContentType> ContentTypes, IReadOnlyList<string>? CustomValues = null)
+{
+    public IReadOnlyList<string> Values => CustomValues ?? DefaultValues;
+}
 
 public sealed record PromptRecipeSlot(PromptSlot Slot, bool Required, IReadOnlySet<Guid> BlockIds);
 
@@ -73,15 +45,4 @@ public sealed record PromptContext(
     string? Tone,
     IReadOnlyDictionary<string, string>? Variables = null);
 
-public sealed record CombinationKey(
-    string TopicKey,
-    IReadOnlyDictionary<string, string> AxisValues,
-    IReadOnlyDictionary<PromptSlot, Guid> BlockIds);
-
-public sealed record CompiledPrompt(
-    string System,
-    string User,
-    string? ResponseSchema,
-    CombinationKey CombinationKey,
-    string Fingerprint,
-    int EstimatedTokens);
+public sealed record CompiledPrompt(string System, string User);

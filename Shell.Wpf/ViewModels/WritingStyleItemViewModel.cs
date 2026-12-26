@@ -436,6 +436,7 @@ public sealed partial class WritingStyleItemViewModel : ObservableObject
         Notice = null;
         SelectedTab = 0;
         var points = new List<int>();
+        var failed = false;
         try
         {
             foreach (var sample in Samples.Where(s => s.Included).ToList())
@@ -450,6 +451,11 @@ public sealed partial class WritingStyleItemViewModel : ObservableObject
                 catch (AiException ex)
                 {
                     sample.ScoreText = $"Chưa chấm được: {ex.Message}";
+                    if (!failed)
+                    {
+                        failed = true;
+                        _dialogs.ShowError(sample.ScoreText);
+                    }
                 }
             }
 

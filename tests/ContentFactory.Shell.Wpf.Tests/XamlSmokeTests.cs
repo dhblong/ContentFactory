@@ -456,6 +456,41 @@ public sealed class XamlSmokeTests
     });
 
     [Fact]
+    public void Prompt_templates_view_edits_inserts_and_keeps_the_selection_when_staying() => WpfUiThread.Run(() =>
+    {
+        var dialogs = new FakeDialogService();
+        var vm = EditorVm.Templates(dialogs);
+        WpfUiThread.Wait(vm.OpenAsync());
+        var view = new PromptTemplatesView { DataContext = vm };
+        Render(view);
+        Assert.True(IsShown(view, "Prompt xem trước"));
+        var list = Descendants<System.Windows.Controls.ListBox>(view).Single();
+        list.SelectedIndex = 1;
+        Render(view);
+        var editor = Descendants<System.Windows.Controls.TextBox>(view).Single(t => t.Name == "Editor");
+        Assert.Equal("Viết {{topic}}", editor.Text);
+
+        editor.CaretIndex = editor.Text.Length;
+        var insert = Descendants<System.Windows.Controls.Button>(view).Single(b => b.Content is "Tiêu đề bài");
+        insert.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.Equal(("Viết {{topic}}{{topic}}", true), (vm.Text, vm.IsDirty));
+
+        dialogs.ConfirmAnswer = false;
+        list.SelectedIndex = 0;
+        WpfUiThread.Wait(Task.Delay(50));
+        Assert.Equal((1, "Nhiệm vụ"), (list.SelectedIndex, vm.SelectedPart!.Name));
+        var kinds = Descendants<System.Windows.Controls.ComboBox>(view).First();
+        kinds.SelectedIndex = 2;
+        WpfUiThread.Wait(Task.Delay(50));
+        Assert.Equal((0, 1), (kinds.SelectedIndex, list.SelectedIndex));
+
+        dialogs.ConfirmAnswer = true;
+        list.SelectedIndex = 2;
+        Render(view);
+        Assert.True(editor.IsReadOnly);
+    });
+
+    [Fact]
     public void Campaign_setup_dialog_loads() => WpfUiThread.Run(() =>
     {
         var setup = new CampaignSetupViewModel("Đèn ngủ", [new(Guid.NewGuid(), "Tư vấn")], [new(Guid.NewGuid(), "F20"), new(Guid.NewGuid(), "Khác")]);
@@ -473,16 +508,29 @@ public sealed class XamlSmokeTests
             list,
             CrawlerVm.Create(new FakeCrawler(), new FakeCampaignService(), new FakeDialogService()),
             new KeywordsViewModel(new FakeKeywordService(), new FakeDialogService()),
-            new WritingStylesViewModel(new FakeWritingStyleService(), new FakeDialogService(), EditorVm.NoReview()), EditorVm.Facts(),
+            new WritingStylesViewModel(new FakeWritingStyleService(), new FakeDialogService(), EditorVm.NoReview()), EditorVm.Facts(), EditorVm.Templates(),
             new DatabaseStartup(new ScriptedMigrator(Result.Success()), new FakeSettingsService()),
             () => new SettingsViewModel(new DatabaseSettingsViewModel(new FakeSettingsService()), new AiSettingsViewModel(new FakeAiSettingsService(), new FakeDialogService())));
         var toastService = new WpfToastService();
-        var window = new MainWindow(main, toastService);
+        var clock = new ManualClock();
+        var activity = new ContentFactory.Ai.AiActivity(clock);
+        using var indicator = new AiActivityIndicator(activity, clock);
+        var window = new MainWindow(main, toastService, null, indicator);
+        _ = activity.TrackAsync("Gemini", () => new TaskCompletionSource<int>().Task, CancellationToken.None);
+        clock.Advance(35);
         new WpfDialogService(toastService).ShowError("Quota exceeded.");
 
         Render((FrameworkElement)window.Content);
         var toast = (ErrorToast)window.FindName("GlobalToast");
         Assert.Equal("Quota exceeded.", toast.Message);
+        Assert.Equal(Visibility.Visible, toast.Visibility);
+        var bar = (FrameworkElement)((AiActivityBar)window.FindName("AiActivity")).Content;
+        Assert.Equal(Visibility.Visible, bar.Visibility);
+        // Đóng toast không làm hỏng binding: lỗi sau vẫn hiện.
+        ((System.Windows.Controls.Button)System.Windows.LogicalTreeHelper.GetChildren((DependencyObject)((System.Windows.Controls.Border)toast.Content).Child).OfType<System.Windows.Controls.Button>().Single())
+            .RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+        Assert.Equal(Visibility.Collapsed, toast.Visibility);
+        new WpfDialogService(toastService).ShowError("Quota exceeded.");
         Assert.Equal(Visibility.Visible, toast.Visibility);
         main.ShowSettingsCommand.Execute(SettingsViewModel.AiTab);
         Render((FrameworkElement)window.Content);
@@ -493,6 +541,8 @@ public sealed class XamlSmokeTests
         main.ShowWritingStylesCommand.Execute(null);
         Render((FrameworkElement)window.Content);
         main.ShowBusinessFactsCommand.Execute(null);
+        Render((FrameworkElement)window.Content);
+        main.ShowPromptTemplatesCommand.Execute(null);
         Render((FrameworkElement)window.Content);
         window.Close();
     });

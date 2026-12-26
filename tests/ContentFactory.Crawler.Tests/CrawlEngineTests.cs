@@ -219,7 +219,7 @@ public sealed class CrawlEngineTests
     [Fact]
     public async Task Never_runs_more_requests_than_threads()
     {
-        var site = new FakeSite().Page("https://a.com/", [.. Enumerable.Range(1, 12).Select(i => $"/p{i}")]);
+        var site = new FakeSite { HoldUntilInFlight = 2 }.Page("https://a.com/", [.. Enumerable.Range(1, 12).Select(i => $"/p{i}")]);
 
         var (pages, _) = await Run(site, Fast with { Threads = 2 });
 

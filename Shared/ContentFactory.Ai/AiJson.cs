@@ -11,17 +11,22 @@ public static class AiJson
     // Giữ nguyên chữ có dấu trong prompt; dấu nháy và xuống dòng vẫn được thoát.
     public static readonly JsonSerializerOptions Readable = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
 
+    /// <summary>SDK của Claude và Gemini có thể tự chờ rất lâu; quá mức này thì báo lỗi thay vì để người dùng đợi mãi.</summary>
+    private static readonly TimeSpan DefaultTimeout = TimeSpan.FromMinutes(5);
+
     public static async Task<string> CallAsync<TReply>(
-        IEnumerable<IAiJsonClient> clients, AiModelChoice model, string prompt, string schema, CancellationToken ct)
+        IEnumerable<IAiJsonClient> clients, AiModelChoice model, string prompt, string schema, CancellationToken ct, TimeSpan? timeout = null)
         where TReply : class, new()
     {
         ArgumentNullException.ThrowIfNull(model);
         var client = clients.FirstOrDefault(c => c.Supports(model.Kind))
             ?? throw new AiException($"Chưa hỗ trợ gọi {model.Name}.");
 
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        limit.CancelAfter(timeout ?? DefaultTimeout);
         try
         {
-            return ExtractObject(await client.GenerateJsonAsync<TReply>(model, prompt, schema, ct));
+            return ExtractObject(await client.GenerateJsonAsync<TReply>(model, prompt, schema, limit.Token));
         }
         catch (AiException)
         {
@@ -33,7 +38,7 @@ public static class AiJson
         }
         catch (OperationCanceledException ex)
         {
-            // Không do người dùng hủy: HttpClient hết thời gian chờ.
+            // Không do người dùng hủy: hết thời gian chờ.
             throw new AiException($"{model.Name} không trả lời kịp. Hãy thử lại hoặc chọn AI khác.", ex);
         }
         catch (Exception ex)

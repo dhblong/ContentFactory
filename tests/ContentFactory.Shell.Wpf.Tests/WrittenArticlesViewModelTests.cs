@@ -57,6 +57,44 @@ public sealed class WrittenArticlesViewModelTests
     }
 
     [Fact]
+    public async Task Waiting_for_a_busy_ai_and_failed_articles_are_announced()
+    {
+        await OpenAsync(CampaignState.Draft, 1);
+        _ai.Before = (_, _) => throw new AiCallException(AiFailure.Transient, "AI quá tải.");
+
+        await Written.TrialCommand.ExecuteAsync(null);
+        await Written.Run;
+
+        Assert.Equal(["AI quá tải. App tự thử lại sau 5 giây.", "Đã chạy xong, còn 1 bài lỗi."], _dialogs.Errors);
+    }
+
+    [Fact]
+    public async Task Retry_notice_goes_away_once_the_ai_answers_again()
+    {
+        await OpenAsync(CampaignState.Draft, 2);
+        Written.ParallelText = "1";
+        var gate = new TaskCompletionSource();
+        _ai.Before = (call, _) => call switch
+        {
+            1 => throw new AiCallException(AiFailure.Transient, "AI quá tải."),
+            2 => Task.CompletedTask,
+            _ => gate.Task,
+        };
+
+        await Written.TrialCommand.ExecuteAsync(null);
+        for (var i = 0; i < 500 && (Written.DoneCount < 1 || Written.Notice is not null); i++)
+        {
+            await Task.Delay(10, TestContext.Current.CancellationToken);
+        }
+
+        var (running, done, notice) = (Written.IsRunning, Written.DoneCount, Written.Notice);
+        gate.SetResult();
+        await Written.Run;
+        Assert.Equal((true, 1, null), (running, done, notice));
+        Assert.Equal(["AI quá tải. App tự thử lại sau 5 giây."], _dialogs.Errors);
+    }
+
+    [Fact]
     public async Task Writing_all_asks_with_cost_keeps_trial_articles_and_completes_the_campaign()
     {
         await OpenAsync(CampaignState.Draft, 7);
@@ -130,6 +168,7 @@ public sealed class WrittenArticlesViewModelTests
         await Written.Run;
 
         Assert.Equal((CampaignState.Paused, "lỗi Configuration"), (_editor.State, Written.ErrorText));
+        Assert.Equal(["lỗi Configuration"], _dialogs.Errors);
         Assert.Null(Written.Notice);
     }
 
@@ -291,7 +330,7 @@ public sealed class WrittenArticlesViewModelTests
         await OpenAsync(CampaignState.Ready, 2);
         await Written.WriteAllCommand.ExecuteAsync(null);
         var main = new MainViewModel(
-            _list, CrawlerVm.Create(new FakeCrawler(), _campaigns, _dialogs), new KeywordsViewModel(new FakeKeywordService(), _dialogs), new WritingStylesViewModel(new FakeWritingStyleService(), _dialogs, EditorVm.NoReview()), EditorVm.Facts(),
+            _list, CrawlerVm.Create(new FakeCrawler(), _campaigns, _dialogs), new KeywordsViewModel(new FakeKeywordService(), _dialogs), new WritingStylesViewModel(new FakeWritingStyleService(), _dialogs, EditorVm.NoReview()), EditorVm.Facts(), EditorVm.Templates(),
             new DatabaseStartup(new ScriptedMigrator(Result.Success()), new FakeSettingsService()), () => throw new InvalidOperationException());
 
         _dialogs.ConfirmAnswer = false;

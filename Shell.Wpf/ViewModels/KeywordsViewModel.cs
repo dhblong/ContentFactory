@@ -27,7 +27,7 @@ public sealed partial class KeywordsViewModel : ObservableObject
         _dialogs = dialogs;
         GroupFilters.Add(AllGroups);
         SelectedGroup = AllGroups;
-        Grouping = new KeywordGroupingViewModel(service, new GroupingHost(
+        Grouping = new KeywordGroupingViewModel(service, dialogs, new GroupingHost(
             () => VisibleRows,
             () => Rows.Select(r => r.Id).ToHashSet(),
             () => [.. GroupFilters.Where(g => g.Group is not null).Select(g => g.Group!.Name)],
@@ -778,10 +778,7 @@ public sealed partial class KeywordsViewModel : ObservableObject
         Notice = null;
         ErrorMessage = message;
         ErrorSettingsTab = settingsTab;
-        if (settingsTab == SettingsViewModel.AiTab)
-        {
-            _dialogs.ShowError(message);
-        }
+        _dialogs.ShowError(message);
     }
 
     private void ClearMessages()

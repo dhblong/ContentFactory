@@ -17,6 +17,7 @@ public sealed partial class MainViewModel : ObservableObject
         KeywordsViewModel keywords,
         WritingStylesViewModel writingStyles,
         BusinessFactsViewModel businessFacts,
+        PromptTemplatesViewModel promptTemplates,
         DatabaseStartup startup,
         Func<SettingsViewModel> settingsFactory)
     {
@@ -25,6 +26,7 @@ public sealed partial class MainViewModel : ObservableObject
         Keywords = keywords;
         WritingStyles = writingStyles;
         BusinessFacts = businessFacts;
+        PromptTemplates = promptTemplates;
         this.startup = startup;
         this.settingsFactory = settingsFactory;
         Crawler.CampaignOpener = OpenCampaignAsync;
@@ -34,6 +36,7 @@ public sealed partial class MainViewModel : ObservableObject
         Campaigns.Editor.Written.SettingsOpener = ShowSettings;
         WritingStyles.SettingsOpener = ShowSettings;
         BusinessFacts.SettingsOpener = ShowSettings;
+        PromptTemplates.TemplatesChanged += (_, _) => Campaigns.Editor.NotifyTemplatesChanged();
         BusinessFacts.ProfilesChanged += (_, _) =>
             Campaigns.Editor.SetBusinessProfiles([.. BusinessFacts.Profiles.Select(p => new BusinessProfileOption(p.Id, p.Name))]);
         WritingStyles.StylesChanged += (_, _) =>
@@ -53,9 +56,10 @@ public sealed partial class MainViewModel : ObservableObject
 
     public BusinessFactsViewModel BusinessFacts { get; }
 
+    public PromptTemplatesViewModel PromptTemplates { get; }
+
     public IReadOnlyList<NavItem> ComingSoon { get; } =
     [
-        new("Prompt", "\uE2CA"),
         new("Xuất bản", "\uF1D8"),
     ];
 
@@ -69,6 +73,7 @@ public sealed partial class MainViewModel : ObservableObject
         AppPage.Keywords => "Từ khóa",
         AppPage.WritingStyles => "Bài viết mẫu",
         AppPage.BusinessFacts => "Hồ sơ thông tin",
+        AppPage.PromptTemplates => "Mẫu prompt",
         AppPage.Crawler => "Crawler",
         AppPage.Settings => "Cài đặt",
         _ => "Chiến dịch",
@@ -78,6 +83,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         AppPage.Keywords => "Kho từ khóa chung · lượng tìm kiếm toàn Việt Nam, tiếng Việt",
         AppPage.BusinessFacts => "Sản phẩm, giá, chính sách và kinh nghiệm thật để AI dùng khi viết bài",
+        AppPage.PromptTemplates => "Câu chữ và hướng biến thể app dùng để ghép prompt viết bài",
         AppPage.WritingStyles => "Bài mẫu để AI rút ra văn phong, dùng khi viết và chấm bài",
         AppPage.Crawler => "Quét website và chấm điểm SEO",
         AppPage.Settings => "Cơ sở dữ liệu và AI lưu trong config.xml · OAuth Google mã hóa theo tài khoản Windows",
@@ -97,7 +103,7 @@ public sealed partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsLocked))]
-    [NotifyCanExecuteChangedFor(nameof(ShowCampaignsCommand), nameof(ShowKeywordsCommand), nameof(ShowWritingStylesCommand), nameof(ShowBusinessFactsCommand), nameof(ShowCrawlerCommand))]
+    [NotifyCanExecuteChangedFor(nameof(ShowCampaignsCommand), nameof(ShowKeywordsCommand), nameof(ShowWritingStylesCommand), nameof(ShowBusinessFactsCommand), nameof(ShowPromptTemplatesCommand), nameof(ShowCrawlerCommand))]
     public partial bool IsDatabaseReady { get; private set; }
 
     /// <summary>Chưa có cơ sở dữ liệu: chỉ được mở Cài đặt → Cơ sở dữ liệu.</summary>
@@ -219,6 +225,19 @@ public sealed partial class MainViewModel : ObservableObject
     }
 
     [RelayCommand(CanExecute = nameof(CanNavigate))]
+    private Task ShowPromptTemplatesAsync()
+    {
+        if (IsLocked)
+        {
+            return Task.CompletedTask;
+        }
+
+        CloseSettings();
+        Page = AppPage.PromptTemplates;
+        return PromptTemplates.OpenAsync();
+    }
+
+    [RelayCommand(CanExecute = nameof(CanNavigate))]
     private void ShowCrawler()
     {
         if (IsLocked)
@@ -283,6 +302,11 @@ public sealed partial class MainViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(dialogs);
         var written = Campaigns.Editor.Written;
         if (written.HasUnsavedEdit && !dialogs.Confirm("Bài viết đang sửa chưa được lưu. Bỏ phần đang sửa và đóng app?"))
+        {
+            return false;
+        }
+
+        if (PromptTemplates.IsDirty && !dialogs.Confirm("Mẫu prompt đang sửa chưa được lưu. Bỏ phần đang sửa và đóng app?"))
         {
             return false;
         }
